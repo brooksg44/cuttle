@@ -3,16 +3,18 @@
 #
 #   cuttle check .   compile and cross-check everything
 #   cuttle test .    the acceptance tests, in virtual time
-#   cuttle run .     control the machine in OIP, or tools/oip_server.js; dashboard on http://127.0.0.1:8082
+#   cuttle run .     control the machine in OIP, or tools/oip_server.js; operator screen on http://127.0.0.1:8082/hmi/, blocks on http://127.0.0.1:8082
 #
 #   app.fb        the application: what is connected to what
 #   machine.fb    start, thread, make paper, recover from a sheet break; trips with first-out; alarms
 #   quality.fb    WIC-401 weight, MIC-401 moisture, the decoupler, PIC-301 steam, SIC-401 production
 #   operator.fb   buttons, manual stations, training controls, off-spec total, panel
 #   types.st      the structures that travel between them
+#   hmi/          the operator screen
 name: paper-machine
 server:
   addr: "127.0.0.1:8082"
+  hmi: hmi    # the operator screen, at /hmi/; the blocks running are at /
   events: [buttons.START, buttons.STOP, buttons.THREAD, buttons.RESET, buttons.BREAK, buttons.LINEUP]
 devices:
   - name: MACHINE

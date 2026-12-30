@@ -196,6 +196,21 @@ code --install-extension cuttle-iec61499.vsix
 It claims `.fb` files only, so it sits alongside nautilus's extension. Other
 editors can use the same language server, `cuttle lsp`.
 
+## Operator screens
+
+`/` always shows the blocks running. For an operator's page, name a folder of
+plain web files, and it is served at `/hmi/`, with a link from the block view:
+
+```yaml
+server:
+  hmi: hmi        # needs hmi/index.html
+```
+
+A page can load `/hmi.css` and `/hmi.js`, which give it live values, writes,
+trends and number entries with no build step; [server/hmi.js](server/hmi.js)
+starts with how to use it, and the [paper machine](Projects/PaperMachine/cuttle/hmi/index.html)
+is a full example. `cuttle build` takes the folder along.
+
 ## API and safety
 
 `GET /api/state`, `/api/network`, `/api/stream` (SSE), `/healthz`.

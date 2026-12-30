@@ -12,8 +12,10 @@ The process, the control scheme and the tuning are those of *Interactive Control
 
 The machine in OIP, making 80 g/m² paper at 5.5 % moisture.
 
-The Nautilus project's operator screen was not migrated. Use the panel in OIP and cuttle's dashboard, which shows every block's
-live values and writes every setpoint; it has no trends.
+![The operator screen: trends of basis weight, moisture, valves and dryer pressure, with the grade, loop tuning and gauge settings](docs/operator_screen.png)
+
+The operator screen during lesson 5: the weight setpoint goes from 80 to 88 g/m² with the decoupler on, at 10x speed. The picture
+is of the Nautilus original; cuttle's has the same layout and controls.
 
 ## The machine
 
@@ -59,7 +61,7 @@ Open Industry Project. Its desktop build puts the app in `apps/desktop/release/m
 1. Open the `oip` folder as a project in OIP. In *Simulation > PLC Controllers*, PLC1 should be the Modbus TCP server on
    port 5020. Press Play.
 2. `cuttle run cuttle`
-3. Open the dashboard at <http://127.0.0.1:8082>.
+3. Open the operator screen at <http://127.0.0.1:8082/hmi/>. The function blocks, running live, are at <http://127.0.0.1:8082>.
 4. Press **START** on the panel to watch a full start-up (about 45 s at 5x), or **LINE-UP** to jump straight to
    making 80 g/m² paper at 5.5 % moisture.
 
@@ -83,7 +85,8 @@ cuttle run cuttle
 | WT ±1, MO ±0.1 | Setpoints |
 | LINE-UP, BREAK WEB, SIM SPEED | Training controls. SIM SPEED steps 1x, 5x, 10x |
 
-The dashboard has the setpoints, tuning, manual stations, scan period, gauge noise and upsets, and sends the buttons' events.
+The operator screen has all of this plus tuning, manual stations, the scan period, gauge noise and the upsets. It lists the alarms
+that are active; Nautilus's acknowledge, shelve and journal were not migrated.
 
 The board above the scanner shows two readings. **GAUGE** is the average of the last pass, which is all the controller ever
 gets. **SHEET** is the paper at the frame right now, which only a simulation can know.
@@ -96,6 +99,7 @@ gets. **SHEET** is the paper at the frame right now, which only a simulation can
 | `cuttle/quality.fb` | the four loops, the decoupler, the scan clock | `control.fbd`, `lib/qcs.st` |
 | `cuttle/machine.fb` | start, thread, make paper, sheet break; trips with first-out, permissives, alarms | `sequence.sfc`, `protection.ld` |
 | `cuttle/operator.fb` | buttons, manual stations, simulation settings, off-spec total, panel | `operator.st` |
+| `cuttle/hmi/index.html` | the operator screen | `hmi/src/routes/+page.svelte` |
 | `cuttle/types.st` | the structures that travel on the connections | |
 | `cuttle/tags/machine.yaml` | every setpoint and tuning constant, with units | the same file |
 
@@ -107,6 +111,7 @@ If cuttle stops, OIP drops every output within 1 s: the drive coasts down, stock
 |---|---|
 | `cuttle check cuttle` | the blocks compile and the wiring is complete |
 | `cuttle test cuttle` | 18 acceptance tests of the loops, the sequence and the trips; 13 are the Nautilus project's own |
+| `node tools/test_hmi.mjs` | the operator screen in headless Chrome, on its own simulator and ports |
 | `node tools/test_model.js` | the machine model against the chapter's published numbers |
 | `node tools/test_part.js` | the OIP part: every joint, lamp, readout and scene parameter |
 | `node tools/lesson.js <name>` | a lesson on the running controller, with measurements |

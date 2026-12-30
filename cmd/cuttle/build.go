@@ -88,7 +88,7 @@ func buildCmd(args []string) error {
 			}
 			return nil
 		}
-		if e := filepath.Ext(name); name != "cuttle.yaml" && !p.DriverFile(name) && e != ".fb" && e != ".st" {
+		if e := filepath.Ext(name); name != "cuttle.yaml" && !p.DriverFile(name) && !p.HMIFile(name) && e != ".fb" && e != ".st" {
 			return nil
 		}
 		b, err := fs.ReadFile(src, name)

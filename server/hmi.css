@@ -1,0 +1,30 @@
+/* The look of an operator page. Colours are roles, dark and light. */
+:root{color-scheme:dark;--bg:#0d0d0d;--surface:#1a1a19;--border:#ffffff1a;--ink:#fff;--ink2:#c3c2b7;--muted:#9a988f;--grid:#2c2c2a;--s1:#3987e5;--s2:#c98500;--s3:#199e70;--good:#0ca30c;--warn:#fab219;--crit:#ec5a5a}
+:root[data-theme=light]{color-scheme:light;--bg:#f3f2ee;--surface:#fff;--border:#00000021;--ink:#1b1a17;--ink2:#45443d;--muted:#6b6962;--grid:#e4e2da;--s1:#2a6fc9;--s2:#9c6a00;--s3:#157a55;--good:#0a8a0a;--warn:#8f6400;--crit:#c22f2f}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--surface)}
+h1{font-size:1.15rem;margin:0}h2{font-size:.95rem;margin:0 0 6px}
+a{color:var(--s1)}small,.note,dt,.dim{color:var(--muted)}.note{font-size:.875rem;margin:0}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 14px;min-width:0}
+button,input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px}
+button{background:transparent;cursor:pointer}button:hover:not(:disabled){border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
+input[type=checkbox]{accent-color:var(--s1)}
+.cmds{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:99px;padding:4px 14px;font-weight:600}
+.pill::before{content:'';width:9px;height:9px;border-radius:50%;background:currentColor}
+.good::before{color:var(--good)}.warning::before{color:var(--warn)}.critical{color:var(--crit)}
+.banner{margin:0;padding:8px 16px;color:var(--crit);font-weight:600;white-space:pre-wrap}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.field>span:first-child{display:block;font-size:.8rem;color:var(--muted);margin-bottom:4px}
+.field .row{display:flex;gap:6px}.field input{width:100%;min-width:0}.field.pending input{border-color:var(--s2)}
+.field output{display:block;padding:7px 0;font-weight:650}
+.field output,dd,.legend b,svg text{font-variant-numeric:tabular-nums}
+dl{margin:8px 0 0}dl div{display:flex;justify-content:space-between;padding:2px 0}dd{margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.8rem;color:var(--ink2);margin-bottom:6px}.legend b{color:var(--ink)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.trend svg{width:100%;display:block}.trend text{fill:var(--muted);font-size:12px}
+.trend .g{stroke:var(--grid)}.trend path{fill:none;stroke-width:2;stroke-linejoin:round}.trend .x{stroke:var(--ink2);stroke-dasharray:3 3}
+.offline main{opacity:.45}
+@media(pointer:coarse){button,input:not([type=checkbox]){min-height:44px}}

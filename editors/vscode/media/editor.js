@@ -262,7 +262,8 @@ const flush=()=>{if(pending&&!drag){const p=pending;pending=null;show(p)}};
 function show(p){let error;try{draw(p.model,p.opened)}catch(x){error=String(x.stack||x);$('note').textContent=error}
   api.postMessage({type:'drawn',shapes:document.querySelectorAll('svg rect,svg path:not(.hit)').length,error})}
 addEventListener('message',e=>{const m=e.data;
-  if(m.type==='model'){pending=m;flush()}
+  if(m.type==='model'){if(!model)say('');pending=m;flush()}
+  if(m.type==='none')say(m.text);
   if(m.type==='edited'){busy=Math.max(0,busy-1);if(m.error){say(m.error);want=null;if(model&&!drag)show({model,opened:!$('back').hidden})}}
   if(m.type==='say')say(m.text);
   if(m.type==='live'){data=m.instances;if(model&&scene)paint()}});

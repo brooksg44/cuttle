@@ -30,6 +30,28 @@ exports.run = async () => {
     await ed.edit(b => b.delete(new vscode.Range(pos, pos.translate(0, 2))));
     await until('no error', () => n() === 0);
   });
+  await step('a project that cannot be read says why, and draws once it can', async () => {
+    const dir = file('newer'), yaml = vscode.Uri.joinPath(dir, 'cuttle.yaml'), put = t => vscode.workspace.fs.writeFile(yaml, Buffer.from(t));
+    await vscode.workspace.fs.createDirectory(dir);
+    await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(dir, 'a.fb'), Buffer.from('APPLICATION Newer\nFBS\n  boot : E_RESTART;\nEND_FBS\nEND_APPLICATION\n'));
+    await put('name: n\nfuture: 1\ndevices: [{ name: D }]\n');
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.joinPath(dir, 'a.fb')), vscode.ViewColumn.One);
+    await vscode.commands.executeCommand('cuttle.showDiagram');
+    await until('the reason', () => /unknown setting future/.test(diagram.said));
+    await put('name: n\ndevices: [{ name: D }]\n');
+    await until('the drawing', () => diagram.model?.name === 'Newer');
+    await vscode.window.showTextDocument(app, vscode.ViewColumn.One);
+    await vscode.workspace.fs.delete(dir, { recursive: true }); // it would be read as part of the tank
+    diagram.drawn = undefined;
+  });
+  await step('a newly installed cuttle is taken up', async () => {
+    const pid = () => { try { return cp.execFileSync('pgrep', ['-f', process.env.CUTTLE_CLI + ' lsp']).toString().trim(); } catch { return ''; } };
+    const old = pid();
+    assert.ok(old);
+    require('node:fs').utimesSync(process.env.CUTTLE_CLI, new Date(), new Date());
+    await until('a new server', () => pid() && pid() !== old);
+    await until('it answers', async () => (await vscode.commands.executeCommand('vscode.executeDefinitionProvider', app.uri, at('TankSim(PERIOD')))?.length);
+  });
   await step('diagram draws the network', async () => {
     await vscode.commands.executeCommand('cuttle.showDiagram');
     await until('drawing', () => diagram.drawn);

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PM-1 quality control</title>
+<link rel="stylesheet" href="/hmi.css">
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:12px;padding:12px 16px;align-items:start}
+.col{display:grid;gap:12px;min-width:0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.now{float:right;font-weight:400;color:var(--muted)}.now b{color:var(--ink)}
+.wide{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.panel .cmds{margin-top:10px}
+.switches{display:grid;gap:4px;margin-bottom:8px}
+.loop{border-top:1px solid var(--border);padding:8px 0}.loophead{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.loophead label{margin-left:auto}.loophead .dim{width:5.5rem;text-align:right;font-size:.875rem}
+#alarms{margin:8px 0 0;padding:8px 0 0;border-top:1px solid var(--border);list-style:none}
+#alarms li:not(.dim){color:var(--crit);font-weight:600}
+#links{margin-left:auto;display:flex;gap:16px;align-items:center}
+@media(max-width:1000px){main,.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header>
+  <h1>Paper machine PM-1</h1>
+  <span id="step" class="pill" role="status">Connecting</span>
+  <div class="cmds" id="commands"></div>
+  <div id="links"><a href="/">61499 blocks, live</a></div>
+</header>
+<p class="banner" id="banner" role="alert" hidden></p>
+<main>
+  <section class="col">
+    <div class="panel"><h2>Basis weight <small>g/m²</small><span class="now">Error on the gauge <b id="weightErr">--</b></span></h2><div id="tWeight"></div></div>
+    <div class="panel"><h2>Moisture <small>%</small><span class="now">Error on the gauge <b id="moistErr">--</b></span></h2><div id="tMoist"></div></div>
+    <div class="pair">
+      <div class="panel"><h2>Valves <small>%</small></h2><div id="tValves"></div></div>
+      <div class="panel"><h2>Dryer pressure <small>kPa</small></h2><div id="tPress"></div></div>
+    </div>
+    <div class="panel"><h2>Upsets and simulation</h2><div class="fields wide" id="upsets"></div><div class="cmds" id="training"></div></div>
+    <p class="note" id="note"></p>
+  </section>
+  <section class="col">
+    <div class="panel"><h2>Grade</h2><div class="fields" id="grade"></div>
+      <dl><div><dt>Speed</dt><dd id="speed"></dd></div><div><dt>Production</dt><dd id="production"></dd></div><div><dt>Off-spec paper</dt><dd id="offspec"></dd></div></dl>
+      <ul id="alarms" aria-label="Alarms" aria-live="polite"></ul></div>
+    <div class="panel"><h2>Loops</h2><div class="switches" id="switches"></div><div id="loops"></div></div>
+    <div class="panel"><h2>Scanning gauge QT-401</h2><div class="fields" id="gauge"></div>
+      <dl><div><dt>Dead time, weight loop</dt><dd id="deadWeight"></dd></div><div><dt>Dead time, moisture loop</dt><dd id="deadMoist"></dd></div></dl></div>
+  </section>
+</main>
+<script src="/hmi.js"></script>
+<script>
+// PM-1 operator screen, moved from the nautilus project. The two top trends are the lesson: the dashed line is the
+// setpoint, the stairs are what the gauge posted (all the controller ever sees), and the smooth line is the sheet itself.
+'use strict';
+const $ = id => document.getElementById(id), { el, trend, number } = CuttleHMI;
+const WINDOW_S = 180, STOPPED = 0, MAKING_PAPER = 3, SHEET_BREAK = 4;
+const STEPS = ['Stopped', 'Starting', 'Threading', 'Making paper', 'Sheet break'];
+const FIRST_OUT = ['', 'emergency stop', 'drive', 'stock pump'];
+const live = []; // what to refresh on every update: functions of the connection
+
+// ---- controls ----
+const field = (host, point, o) => {
+  const f = number({ ...o, onset: v => hmi.set(point, o.whole ? Math.round(v) : v) });
+  $(host)?.append(f.el);
+  live.push(() => f.show(hmi.get(point)));
+  return f.el;
+};
+const check = (point, text, name = text) => {
+  const c = el('input', { type: 'checkbox' }); c.setAttribute('aria-label', name);
+  c.onchange = () => hmi.set(point, c.checked);
+  live.push(() => c.checked = hmi.get(point) === true);
+  return el('label', {}, c, ' ' + text);
+};
+const command = (host, text, run, allowed = () => true) => {
+  const b = el('button', { textContent: text }); b.onclick = run; $(host).append(b);
+  live.push(() => b.disabled = !hmi.online || !allowed(hmi.get('seq.Step')));
+};
+const text = (id, f) => live.push(() => $(id).textContent = f());
+
+command('commands', 'Start', () => hmi.send('buttons.START'), s => s === STOPPED);
+command('commands', 'Stop', () => hmi.send('buttons.STOP'), s => s !== STOPPED);
+command('commands', 'Thread', () => hmi.send('buttons.THREAD'), s => s === SHEET_BREAK);
+command('commands', 'Reset', () => hmi.send('buttons.RESET'));
+$('links').append(CuttleHMI.theme());
+
+field('grade', 'WeightSP', { label: 'Basis weight', unit: 'g/m²', min: 45, max: 130 });
+field('grade', 'MoistSP', { label: 'Moisture', unit: '%', min: 3.5, max: 9, step: 0.1 });
+field('grade', 'ProdSP', { label: 'Production', unit: 't/h', min: 16, max: 50, step: 0.1 });
+text('speed', () => hmi.num('ST401_Speed', 0) + ' m/min');
+text('production', () => hmi.num('qcs.Production') + ' t/h');
+text('offspec', () => `${hmi.num('totals.OffSpecTonnes', 2)} of ${hmi.num('totals.TonnesMade', 2)} t`);
+
+$('switches').append(check('QcsAuto', 'Quality loops in automatic'), check('Decouple', 'Decoupler'), check('SwapPairing', 'Swap the pairing (lesson 6)'));
+
+// on: the block outputs that say the loop has its handle. held: when true the output belongs to a loop, so the manual
+// station only shows it.
+for (const l of [
+  { id: 'WIC-401', name: 'Basis weight', auto: 'WIC_Auto', on: ['qcs.sig.WIC_Active', 'qcs.sig.WICS_Active'], out: 'StockManual', held: 'qcs.StockAuto', label: 'Stock valve', unit: '%', step: 0.5, max: 100, kc: 'WIC_Kc', ti: 'WIC_Ti', kstep: 0.01 },
+  { id: 'MIC-401', name: 'Moisture', auto: 'MIC_Auto', on: ['qcs.sig.MIC_Active', 'qcs.sig.MICS_Active'], out: 'PressManual', held: 'qcs.PressAuto', label: 'Dryer pressure SP', unit: 'kPa', step: 2, max: 600, kc: 'MIC_Kc', ti: 'MIC_Ti', kstep: 1 },
+  { id: 'PIC-301', name: 'Dryer pressure', auto: 'PIC_Auto', on: ['PIC_Auto'], out: 'SteamManual', held: 'PIC_Auto', label: 'Steam valve', unit: '%', step: 1, max: 100, kc: 'PIC_Kc', ti: 'PIC_Ti', kstep: 0.05 },
+  { id: 'SIC-401', name: 'Production', auto: 'ProdAuto', on: ['qcs.sig.SIC_Active'], out: 'SpeedManual', held: 'ProdAuto', label: 'Speed', unit: 'm/min', step: 10, max: 1250, kc: 'SIC_Kc', ti: 'SIC_Ti', kstep: 1 },
+]) {
+  const state = el('span', { className: 'dim' }), value = el('output');
+  const shown = el('div', { className: 'field' }, el('span', { textContent: `${l.label} (${l.unit})` }), value);
+  const station = field('', l.out, { label: l.label, unit: l.unit, step: l.step, min: 0, max: l.max });
+  live.push(() => {
+    state.textContent = l.on.some(k => hmi.get(k)) ? 'controlling' : 'holding';
+    const held = hmi.get(l.held) === true;
+    shown.hidden = !held; station.hidden = held; value.textContent = hmi.num(l.out);
+  });
+  $('loops').append(el('div', { className: 'loop' },
+    el('div', { className: 'loophead' }, el('b', { textContent: l.id }), l.name, check(l.auto, 'Auto', l.id + ' automatic'), state),
+    el('div', { className: 'fields' }, shown, station,
+      field('', l.kc, { label: 'Gain', name: l.id + ' gain', step: l.kstep, min: 0 }),
+      field('', l.ti, { label: 'Integral', name: l.id + ' integral', unit: 's', step: 5, min: 5 }))));
+}
+
+field('gauge', 'ScanPeriodSP', { label: 'One pass', unit: 's', min: 4, max: 40 });
+field('gauge', 'NoiseSP', { label: 'Noise', unit: '%', min: 0, max: 500, step: 50, whole: true });
+// Effective dead time: transport from the headbox (178 m) or the last dryer (32 m) to the gauge, and one whole pass.
+const deadTime = metres => {
+  const speed = hmi.get('ST401_Speed'), pass = hmi.get('QT401_ScanPeriod');
+  return speed === undefined || pass === undefined ? '--' : (metres / Math.max(speed / 60, 1) + pass).toFixed(1) + ' s';
+};
+text('deadWeight', () => deadTime(178));
+text('deadMoist', () => deadTime(32));
+
+const UPSETS = ['Dist_Consistency', 'Dist_PressDryness', 'Dist_Header', 'Dist_Hood'];
+field('upsets', UPSETS[0], { label: 'Stock consistency', unit: '%', min: -1, max: 1, step: 0.05 });
+field('upsets', UPSETS[1], { label: 'Press dryness', unit: 'points', min: -10, max: 10, step: 0.5 });
+field('upsets', UPSETS[2], { label: 'Steam header', unit: 'kPa', min: -300, max: 300, step: 10 });
+field('upsets', UPSETS[3], { label: 'Hood humidity', unit: 'g/kg', min: -80, max: 120, step: 10 });
+field('upsets', 'SimSpeedSP', { label: 'Speed', unit: '× real time', min: 1, max: 20, whole: true });
+command('training', 'Clear upsets', async () => { for (const u of UPSETS) if (!await hmi.set(u, 0)) break; });
+command('training', 'Break the web', () => hmi.send('buttons.BREAK'), s => s === MAKING_PAPER);
+command('training', 'Jump to line-up', () => hmi.send('buttons.LINEUP'));
+text('note', () => `“Sheet now” exists only in a simulation. The controller never uses it. Trends show ${WINDOW_S} s of clock time, which is ${WINDOW_S * (hmi.get('Sim_Speed') || 1)} s of papermaking at ${hmi.get('Sim_Speed') || 1}×.`);
+
+// ---- alarms ----
+const ALARMS = [
+  ['alarms.SheetBreak', 'Sheet break: press Thread'], ['alarms.SheetTooWet', 'Sheet too wet to run'], ['alarms.SheetTooDry', 'Sheet dry and brittle'],
+  ['alarms.WeightOffSpec', 'Basis weight off specification'], ['alarms.MoistOffSpec', 'Moisture off specification'], ['alarms.SteamAtLimit', 'Steam valve near wide open'],
+  ['alarms.HeaderLow', 'Steam header low'], ['alarms.ShellHot', 'Dryer shells hot enough to pick']];
+let shownAlarms = null;
+live.push(() => {
+  const now = ALARMS.filter(([k]) => hmi.get(k)).map(a => a[1]);
+  if (hmi.get('prot.Trip')) now.unshift(`Machine tripped (${FIRST_OUT[hmi.get('prot.FirstOut')] || 'unknown'}): clear the cause, then Reset`);
+  if (now.join() === shownAlarms) return; // so a screen reader speaks only when they change
+  shownAlarms = now.join();
+  $('alarms').replaceChildren(...now.length ? now.map(textContent => el('li', { textContent })) : [el('li', { className: 'dim', textContent: 'No alarms' })]);
+});
+
+// ---- trends ----
+const plot = k => hmi.stale(k) ? null : hmi.get(k);
+const gaugeRead = () => hmi.get('QT401_ScanCount') > 0; // one that has never read shows 0
+const sheet = k => () => hmi.get('XS402_SheetAtReel') ? plot(k) : null; // no web at the frame, no sheet to draw
+const posted = k => () => gaugeRead() ? plot(k) : null;
+const quality = (host, label, now, gauge, sp) => trend($(host), { label, seconds: WINDOW_S, series: [
+  { name: 'Sheet now', color: 'var(--s1)', get: sheet(now) }, { name: 'Gauge posted', color: 'var(--s2)', get: posted(gauge) },
+  { name: 'Setpoint', color: 'var(--muted)', dashed: true, get: () => plot(sp) }] });
+const trends = [
+  quality('tWeight', 'Basis weight trend', 'True_BasisWeight', 'QT401_BasisWeight', 'WeightSP'),
+  quality('tMoist', 'Moisture trend', 'True_Moisture', 'QT401_Moisture', 'MoistSP'),
+  trend($('tValves'), { label: 'Valve trend', height: 150, seconds: WINDOW_S, series: [
+    { name: 'Stock', color: 'var(--s3)', get: () => plot('qcs.StockCmd') }, { name: 'Steam', color: 'var(--s2)', get: () => plot('SCV301_Cmd') }] }),
+  trend($('tPress'), { label: 'Dryer pressure trend', height: 150, seconds: WINDOW_S, series: [
+    { name: 'Pressure', color: 'var(--s1)', get: () => plot('PT301_Dryer') }, { name: 'Setpoint', color: 'var(--muted)', dashed: true, get: () => plot('qcs.PressSP') }] })];
+const gaugeError = (pv, sp) => {
+  if (!gaugeRead()) return '--';
+  const e = hmi.get(pv) - hmi.get(sp);
+  return (e < 0 ? '−' : '+') + Math.abs(e).toFixed(2);
+};
+text('weightErr', () => gaugeError('QT401_BasisWeight', 'WeightSP'));
+text('moistErr', () => gaugeError('QT401_Moisture', 'MoistSP'));
+
+// ---- the connection ----
+function show(hmi) {
+  const step = hmi.get('seq.Step'), trip = hmi.get('prot.Trip');
+  const lost = !hmi.online ? 'Controller offline' : hmi.fault ? 'Controller halted' : hmi.badSources.length ? 'No machine' : '';
+  $('step').textContent = lost || (trip ? 'Tripped' : STEPS[step] ?? '--');
+  $('step').className = 'pill ' + (lost || trip || step === SHEET_BREAK ? 'critical' : step === MAKING_PAPER ? 'good' : 'warning');
+  const banner = [!hmi.online ? 'The controller is not answering. These are the last values received.' : '',
+    hmi.fault ? 'The controller has halted. ' + hmi.fault : '',
+    hmi.online && hmi.badSources.length ? 'The controller has no connection to the machine. Measurements are the last ones received.' : '',
+    hmi.error ? 'The controller refused a change. ' + hmi.error : ''].filter(Boolean).join('\n');
+  $('banner').hidden = !banner; if ($('banner').textContent !== banner) $('banner').textContent = banner;
+  if (step !== undefined) for (const f of live) f();
+  else for (const b of document.querySelectorAll('header .cmds button, #training button')) b.disabled = true;
+}
+const hmi = CuttleHMI.connect(hmi => { show(hmi); });
+// Sampling on a clock, not on arrival, keeps the time axis honest when the controller goes quiet.
+setInterval(() => { for (const t of trends) { if (hmi.online && !hmi.fault) t.add(); t.draw(); } }, 250);
+show(hmi);
+</script>
+</html>

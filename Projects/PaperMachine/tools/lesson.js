@@ -3,7 +3,7 @@
 // repeated exactly. It only talks to cuttle (HTTP), so it works with OIP or with tools/oip_server.js.
 //
 //   node tools/lesson.js                 list the lessons
-//   node tools/lesson.js decoupler       run one; watch the dashboard while it does
+//   node tools/lesson.js decoupler       run one; watch the operator screen while it does
 //   options: --speed 10   simulation speed (1 to 20)      --csv out.csv   save the trend
 //            --noise 100  gauge noise, % (each lesson has its own default)
 //            --set Tag=value,Tag=value   change any setpoint for the run, e.g. --set MIC_Kc=30,Decouple=true

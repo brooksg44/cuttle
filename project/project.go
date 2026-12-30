@@ -63,6 +63,7 @@ type Manifest struct {
 	Server      struct {
 		Addr   string   `yaml:"addr"`
 		Events []string `yaml:"events"` // input events an operator may send
+		HMI    string   `yaml:"hmi"`    // a folder of web pages for the operator, served at /hmi/
 	} `yaml:"server"`
 	Devices []Device          `yaml:"devices"`
 	Mapping map[string]string `yaml:"mapping"` // instance -> Device or Device.Resource
@@ -102,6 +103,8 @@ func (p *Project) Err() error {
 	return nil
 }
 
+var unknown = regexp.MustCompile(`field (\S+) not found in type .*`)
+
 // Load reads and checks the project at the root of fsys. The error is for a
 // project that can't be read at all; what is wrong inside it is in Diags.
 func Load(fsys fs.FS) (*Project, error) {
@@ -113,7 +116,7 @@ func Load(fsys fs.FS) (*Project, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(&p.Manifest); err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("%s: %w", ManifestName, err)
+		return nil, fmt.Errorf("%s: %s", ManifestName, unknown.ReplaceAllString(err.Error(), "unknown setting $1; a newer cuttle may be needed"))
 	}
 	p.raw = strings.Split(string(raw), "\n")
 	sum := sha256.New()
@@ -163,6 +166,12 @@ func Load(fsys fs.FS) (*Project, error) {
 	p.Diags = append(p.Diags, p.Result.Diags...)
 	p.check()
 	return p, nil
+}
+
+// HMIFile reports whether name belongs to the operator's pages.
+func (p *Project) HMIFile(name string) bool {
+	h := p.Manifest.Server.HMI
+	return h != "" && strings.HasPrefix(name, path.Clean(h)+"/") && !strings.Contains(name, "/.")
 }
 
 // pointFiles adds the points declared outside the manifest.
@@ -354,6 +363,13 @@ func (p *Project) check() {
 			p.place[compile.Key(in.Name)] = runtime.Place{Device: m.Devices[0].Name, Resource: m.Devices[0].Resources[0]}
 		}
 		p.checkServices(in, in.Name, p.App.Decl.Instances[i].Pos, p.Place(in.Name).Device)
+	}
+	if h := m.Server.HMI; h != "" {
+		if name := path.Clean(h); !fs.ValidPath(name) || name == "." {
+			p.errorf("hmi", h, "server.hmi: %q is not a folder inside the project", h)
+		} else if _, err := fs.Stat(p.FS, path.Join(name, "index.html")); err != nil {
+			p.errorf("hmi", h, "server.hmi: %s has no index.html", h)
+		}
 	}
 	for _, ev := range m.Server.Events {
 		inst, name, _ := strings.Cut(ev, ".")
