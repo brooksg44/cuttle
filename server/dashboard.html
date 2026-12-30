@@ -20,7 +20,8 @@ button{font:inherit;padding:5px 12px;margin:0 6px 6px 0;border:1px solid var(--l
 #msg{color:var(--bad)}.on{color:var(--ok)}.off{color:var(--ev)}.stale td:last-child{opacity:.5;text-decoration:line-through}
 svg text{fill:var(--ink);font:11px ui-monospace,monospace}svg .n{font:600 12px system-ui}svg .d{fill:var(--dim)}svg .st{fill:var(--ok);font-weight:600}svg .v{fill:var(--data)}
 svg .b{fill:var(--panel);stroke:var(--dim)}svg .b.hot{stroke:var(--ev);stroke-width:2.5}svg .dev{fill:none;stroke:var(--line);stroke-dasharray:5 4}
-svg path{fill:none;stroke-width:1.4}svg .e{stroke:var(--ev)}svg .dt{stroke:var(--data);opacity:.7}
+svg path{fill:none;stroke-width:1.4}svg .e{stroke:var(--ev)}svg .dt{stroke:var(--data);opacity:.7}svg .hit{stroke:transparent;stroke-width:9}svg .pin{pointer-events:none}
+#find{width:100%;text-align:left;margin-bottom:6px}
 </style>
 <header><h1 id="title">cuttle</h1><span id="up"></span><span id="links"></span><span id="srcs"></span><span id="msg" role="status"></span></header>
 <div id="fault" role="alert"></div>
@@ -28,13 +29,14 @@ svg path{fill:none;stroke-width:1.4}svg .e{stroke:var(--ev)}svg .dt{stroke:var(-
 <section><h2>Application network: <span style="color:var(--ev)">events</span>, <span style="color:var(--data)">data</span></h2><div id="net"></div></section>
 <aside>
 <section id="cmds"><h2>Commands</h2><div id="btns"></div></section>
-<section><h2>Points</h2><table id="pts"></table></section>
+<section><h2>Points</h2><input id="find" type="search" placeholder="Filter by name or description" aria-label="Filter points"><table id="pts"></table></section>
 <section><h2>Event trace</h2><div id="trace"></div></section>
 </aside></main>
 <script src="/diagram.js"></script>
 <script>
 const $=i=>document.getElementById(i);
 const {fmt}=CuttleDiagram;
+$('find').oninput=()=>{const w=$('find').value.toLowerCase();for(const r of $('pts').rows)r.hidden=!r.cells[0].textContent.toLowerCase().includes(w)};
 async function post(url,name,value){
   const h={'Content-Type':'application/json'},tok=sessionStorage.getItem('cuttle-token');if(tok)h.Authorization='Bearer '+tok;
   const r=await fetch(url,{method:'POST',headers:h,body:JSON.stringify({name,value})});

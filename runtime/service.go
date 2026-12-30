@@ -31,8 +31,18 @@ func Register(typeName string, selfStarting bool, f func() Service) {
 	}
 }
 
-// Implemented reports whether a SERVICE type has a registered implementation.
-func Implemented(typeName string) bool { return services[compile.Key(typeName)] != nil }
+// Implemented reports whether a SERVICE type has an implementation.
+func Implemented(t *compile.Type) bool { return serviceFor(t) != nil }
+
+func serviceFor(t *compile.Type) func() Service {
+	if t.Decl.Pos.File != stdlib.StructFile {
+		return services[compile.Key(t.Name)]
+	}
+	if t.OutPin("OUT") != nil {
+		return func() Service { return &readStruct{} }
+	}
+	return func() Service { return &writeStruct{} }
+}
 
 // Ctx is a service instance's view of the engine.
 type Ctx struct {
@@ -162,6 +172,64 @@ type write struct{ p *point }
 func (b *write) Start(c *Ctx) (err error) { b.p, err = boundPoint(c); return err }
 func (b *write) Event(c *Ctx, _ string) error {
 	c.e.setPoint(b.p, c.In("IN"))
+	c.Emit("CNF")
+	return nil
+}
+
+// fields finds the points a struct block's PREFIX+field names stand for.
+func fields(c *Ctx, t *ir.Type) (out []*point, err error) {
+	for _, f := range t.Struct.Fields {
+		p := c.e.points[compile.Key(c.In("PREFIX").S+f.Name)]
+		if p == nil {
+			return nil, fmt.Errorf("no point %q", c.In("PREFIX").S+f.Name)
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+type readStruct struct {
+	ps    []*point
+	dirty bool
+}
+
+func (b *readStruct) load(c *Ctx) {
+	v := ir.Zero(c.i.t.OutPin("OUT").Type)
+	for i, p := range b.ps {
+		v.Fld[i] = p.val
+	}
+	c.Set("OUT", v)
+}
+
+func (b *readStruct) Start(c *Ctx) (err error) {
+	if b.ps, err = fields(c, c.i.t.OutPin("OUT").Type); err != nil {
+		return err
+	}
+	for _, p := range b.ps {
+		p.subs = append(p.subs, func() {
+			if !b.dirty {
+				b.dirty = true
+				c.e.late = append(c.e.late, func() { b.dirty = false; b.load(c); c.Emit("IND") })
+			}
+		})
+	}
+	b.load(c)
+	c.Emit("IND")
+	return nil
+}
+func (b *readStruct) Event(c *Ctx, _ string) error { b.load(c); c.Emit("CNF"); return nil }
+
+type writeStruct struct{ ps []*point }
+
+func (b *writeStruct) Start(c *Ctx) (err error) {
+	b.ps, err = fields(c, c.i.t.InPin("IN").Type)
+	return err
+}
+func (b *writeStruct) Event(c *Ctx, _ string) error {
+	v := c.In("IN")
+	for i, p := range b.ps {
+		c.e.setPoint(p, v.Fld[i])
+	}
 	c.Emit("CNF")
 	return nil
 }

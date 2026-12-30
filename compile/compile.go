@@ -220,6 +220,19 @@ func (c *compiler) library(libs []Source) {
 	}
 }
 
+// Structs are the STRUCT types that Structured Text files declare.
+func Structs(libs []Source) (out []*ir.Type) {
+	c := &compiler{res: &Result{}}
+	c.library(libs)
+	for _, t := range c.opts.Types {
+		if t.Kind == ir.TypeStruct {
+			out = append(out, t)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Struct.Name < out[j].Struct.Name })
+	return out
+}
+
 // lower compiles generated ST, mapping an error's line back to its source.
 func lower(src string, lines []lang.Pos, o st.LowerOpts) (*ir.Program, *lang.Error) {
 	at := func(p st.Pos, msg string) *lang.Error {
@@ -299,15 +312,23 @@ func (c *compiler) typ(d *lang.Type) *Type {
 	}
 	g := &gen{}
 	g.add(lang.Pos{}, "PROGRAM ZZ_FB\nVAR")
+	constant := false
 	for _, vs := range [][]lang.Var{d.In, d.Out, d.Internal} {
 		for _, v := range vs {
 			dup(v.Pos, v.Name)
+			if v.Const != constant {
+				constant = v.Const
+				g.add(lang.Pos{}, "END_VAR\nVAR"+map[bool]string{true: " CONSTANT"}[constant])
+			}
 			decl := v.Name + " : " + v.Type
 			if v.Init != "" {
 				decl += " := " + v.Init
 			}
 			g.add(v.Pos, decl+";")
 		}
+	}
+	if constant {
+		g.add(lang.Pos{}, "END_VAR\nVAR")
 	}
 	g.add(lang.Pos{}, selName+" : DINT;\n"+guardName+" : BOOL;\nEND_VAR\nCASE "+selName+" OF")
 	for i, a := range d.Algorithms {
@@ -660,7 +681,7 @@ func (c *compiler) network(t *Type) {
 		for _, e := range t.EConns {
 			hit = hit || e.Dst.Inst == i
 		}
-		if !hit && !c.res.Broken && selfStarting[Key(in.Type.Name)] == false {
+		if !hit && !c.res.Broken && !selfStarting[Key(in.Type.Name)] && !(in.Type.Kind == lang.Service && in.Type.EventOut("IND") >= 0) {
 			c.warnf(d.Instances[i].Pos, "%s receives no events, so it never runs", in.Name)
 		}
 	}

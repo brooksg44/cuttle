@@ -24,6 +24,8 @@ type Step struct {
 	Given   map[string]any    `yaml:"given"`   // points to write
 	Send    []string          `yaml:"send"`    // input events, in order
 	Advance string            `yaml:"advance"` // Go duration: 500ms, 10s, 1m30s
+	Until   string            `yaml:"until"`   // instead of advance: at most this long, until expect holds
+	Always  map[string]any    `yaml:"always"`  // like expect, checked every 100 ms of advance
 	Expect  map[string]any    `yaml:"expect"`  // points and inst.VAR
 	States  map[string]string `yaml:"states"`  // basic block -> EC state
 	Events  map[string]uint64 `yaml:"events"`  // inst.EVENT -> occurrences during this step
@@ -85,10 +87,8 @@ func Run(p *project.Project, t Test) (fails []string) {
 			}
 			before[ev] = n
 		}
-		for _, n := range keys(s.Given) {
-			if err := e.SetPoint(n, s.Given[n]); err != nil {
-				bad("given: %v", err)
-			}
+		if err := e.SetPoints(s.Given); err != nil {
+			bad("given: %v", err)
 		}
 		for _, ev := range s.Send {
 			if err := e.SendEvent(ev); err != nil {
@@ -101,7 +101,29 @@ func Run(p *project.Project, t Test) (fails []string) {
 				bad("advance: %q is not a duration like 500ms or 10s", s.Advance)
 				return fails
 			}
-			e.Advance(d)
+			if len(s.Always) > 0 {
+				for at := time.Duration(0); at < d; {
+					n := min(d-at, tick)
+					e.Advance(n)
+					at += n
+					if err := all(e, s.Always); err != nil {
+						bad("%v into the step: %v", at, err)
+						break
+					}
+				}
+			} else {
+				e.Advance(d)
+			}
+		}
+		if s.Until != "" {
+			d, err := time.ParseDuration(s.Until)
+			if err != nil || d < 0 {
+				bad("until: %q is not a duration like 500ms or 10s", s.Until)
+				return fails
+			}
+			for at := time.Duration(0); at < d && all(e, s.Expect) != nil; at += tick {
+				e.Advance(tick)
+			}
 		}
 		for _, n := range keys(s.Expect) {
 			if err := match(e, n, s.Expect[n]); err != nil {
@@ -131,6 +153,18 @@ func Run(p *project.Project, t Test) (fails []string) {
 		}
 	}
 	return fails
+}
+
+const tick = 100 * time.Millisecond
+
+// all is the first expectation in m that doesn't hold.
+func all(e *runtime.Engine, m map[string]any) error {
+	for _, n := range keys(m) {
+		if err := match(e, n, m[n]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func keys[V any](m map[string]V) []string {

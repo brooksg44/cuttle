@@ -40,12 +40,13 @@ type Point struct {
 }
 
 type Device struct {
-	Name      string   `yaml:"name"`
-	Listen    string   `yaml:"listen"` // where peers reach it when devices run apart
-	Server    string   `yaml:"server"` // its own HTTP address when run apart
-	Resources []string `yaml:"resources"`
-	Points    []Point  `yaml:"points"`
-	Driver    *Driver  `yaml:"driver"`
+	Name       string   `yaml:"name"`
+	Listen     string   `yaml:"listen"` // where peers reach it when devices run apart
+	Server     string   `yaml:"server"` // its own HTTP address when run apart
+	Resources  []string `yaml:"resources"`
+	Points     []Point  `yaml:"points"`
+	PointFiles []string `yaml:"point-files"` // more points, each file a list like points:
+	Driver     *Driver  `yaml:"driver"`
 }
 
 // Driver connects a device's points to the field. The keys are nautilus's.
@@ -81,7 +82,10 @@ type Project struct {
 	place map[string]runtime.Place
 	// Sources are the project's own .fb files.
 	Sources []compile.Source
-	raw     []string // manifest lines
+	// Lib is the block library this project sees, READ_/WRITE_ for its own
+	// STRUCTs included.
+	Lib []compile.Source
+	raw []string // manifest lines
 	// PointPos is where each point is declared, by lower-case name.
 	PointPos map[string]lang.Pos
 	Fields   []*Field
@@ -114,8 +118,7 @@ func Load(fsys fs.FS) (*Project, error) {
 	p.raw = strings.Split(string(raw), "\n")
 	sum := sha256.New()
 	sum.Write(raw)
-	fbs := stdlib.Sources()
-	var libs []compile.Source
+	var fbs, libs []compile.Source
 	err = fs.WalkDir(fsys, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -148,15 +151,64 @@ func Load(fsys fs.FS) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	p.loadDrivers(func(name string, b []byte) {
+	used := func(name string, b []byte) {
 		fmt.Fprintf(sum, "\x00%s\x00%d\x00", name, len(b))
 		sum.Write(b)
-	})
+	}
+	p.pointFiles(used)
+	p.loadDrivers(used)
 	p.Hash = hex.EncodeToString(sum.Sum(nil))
-	p.Result = compile.Compile(fbs, libs)
+	p.Lib = append(stdlib.Sources(), stdlib.StructBlocks(compile.Structs(libs)))
+	p.Result = compile.Compile(append(p.Lib[:len(p.Lib):len(p.Lib)], fbs...), libs)
 	p.Diags = append(p.Diags, p.Result.Diags...)
 	p.check()
 	return p, nil
+}
+
+// pointFiles adds the points declared outside the manifest.
+func (p *Project) pointFiles(used func(string, []byte)) {
+	for i := range p.Manifest.Devices {
+		d := &p.Manifest.Devices[i]
+		for _, f := range d.PointFiles {
+			name := path.Clean(f)
+			if !fs.ValidPath(name) {
+				p.errorf("point-files", f, "device %s: point file %q is not in the project", d.Name, f)
+				continue
+			}
+			b, err := fs.ReadFile(p.FS, name)
+			if err != nil {
+				p.errorf("point-files", f, "device %s: %v", d.Name, err)
+				continue
+			}
+			used(name, b)
+			p.files[name] = strings.Split(string(b), "\n")
+			var ps []Point
+			dec := yaml.NewDecoder(bytes.NewReader(b))
+			dec.KnownFields(true)
+			if err := dec.Decode(&ps); err != nil && !errors.Is(err, io.EOF) {
+				at := lang.Pos{File: name, Line: 1, Col: 1}
+				if i := strings.Index(err.Error(), "line "); i >= 0 {
+					fmt.Sscanf(err.Error()[i:], "line %d", &at.Line)
+				}
+				p.Diags = append(p.Diags, &lang.Error{Pos: at, Msg: err.Error()})
+				continue
+			}
+			for _, x := range ps {
+				x.pos = find(name, p.files[name], x.Name, 1)
+				d.Points = append(d.Points, x)
+			}
+		}
+	}
+}
+
+// pointErr reports a problem with a point where it is declared.
+func (p *Project) pointErr(x *Point, f string, a ...any) *lang.Error {
+	if x.pos.File == "" {
+		x.pos = p.Find(x.Name, p.Find("points", 1).Line)
+	}
+	e := &lang.Error{Pos: x.pos, Msg: fmt.Sprintf(f, a...)}
+	p.Diags = append(p.Diags, e)
+	return e
 }
 
 // Find is the manifest position of the first whole-word use of word at or
@@ -227,11 +279,11 @@ func (p *Project) check() {
 		for _, x := range d.Points {
 			role := runtime.Role(x.Role)
 			if role != runtime.Input && role != runtime.Output && role != runtime.Setpoint {
-				p.errorf("points", x.Name, "point %s: role %q is not input, output or setpoint", x.Name, x.Role)
+				p.pointErr(&x, "point %s: role %q is not input, output or setpoint", x.Name, x.Role)
 				continue
 			}
 			if seen[compile.Key(x.Name)] {
-				p.errorf("points", x.Name, "point %s is declared twice (names are project-wide)", x.Name)
+				p.pointErr(&x, "point %s is declared twice (names are project-wide)", x.Name)
 				continue
 			}
 			seen[compile.Key(x.Name)] = true
@@ -240,18 +292,18 @@ func (p *Project) check() {
 				ok = ok || strings.EqualFold(t, x.Type)
 			}
 			if !ok {
-				p.errorf("points", x.Name, "point %s: type %q is not one of %s", x.Name, x.Type, strings.Join(stdlib.PointTypes, ", "))
+				p.pointErr(&x, "point %s: type %q is not one of %s", x.Name, x.Type, strings.Join(stdlib.PointTypes, ", "))
 				continue
 			}
 			t, err := st.ResolveTypeName(strings.ToUpper(x.Type), types)
 			if err != nil {
-				p.errorf("points", x.Name, "point %s: %v", x.Name, err)
+				p.pointErr(&x, "point %s: %v", x.Name, err)
 				continue
 			}
 			v := ir.Zero(t)
 			if x.Init != nil {
 				if v, err = compile.FromAny(t, x.Init); err != nil {
-					p.errorf("points", x.Name, "point %s: %v", x.Name, err)
+					p.pointErr(&x, "point %s: %v", x.Name, err)
 					continue
 				}
 			}
@@ -327,10 +379,14 @@ func (p *Project) checkServices(in compile.Instance, path string, pos lang.Pos, 
 	bad := func(f string, a ...any) {
 		p.Diags = append(p.Diags, &lang.Error{Pos: pos, Msg: path + ": " + fmt.Sprintf(f, a...)})
 	}
-	if !runtime.Implemented(t.Name) {
+	if !runtime.Implemented(t) {
 		bad("SERVICE type %s has no implementation in this binary", t.Name)
 	}
 	verb, typ, _ := strings.Cut(strings.ToUpper(t.Name), "_")
+	if t.Decl.Pos.File == stdlib.StructFile {
+		p.checkStruct(in, verb, device, bad)
+		return
+	}
 	pin := t.InPin("POINT")
 	if verb != "READ" && verb != "WRITE" || pin == nil || t.Decl.Pos.File != "stdlib/points.fb" {
 		return
@@ -354,6 +410,35 @@ func (p *Project) checkServices(in compile.Instance, path string, pos lang.Pos, 
 		return
 	}
 	bad("no point %q in %s (set POINT := 'name')", name, ManifestName)
+}
+
+// checkStruct checks each field of a struct block against its point.
+func (p *Project) checkStruct(in compile.Instance, verb, device string, bad func(string, ...any)) {
+	t := in.Type
+	st, prefix := t.In[len(t.In)-1].Type, ""
+	if verb == "READ" {
+		st = t.Out[0].Type
+	}
+	for _, x := range in.Params {
+		if x.Slot == t.InPin("PREFIX").Slot {
+			prefix = x.Value.S
+		}
+	}
+	by := map[string]*runtime.PointDef{}
+	for i := range p.Points {
+		by[compile.Key(p.Points[i].Name)] = &p.Points[i]
+	}
+	for _, f := range st.Struct.Fields {
+		d := by[compile.Key(prefix+f.Name)]
+		switch {
+		case d == nil:
+			bad("no point %q for field %s of %s", prefix+f.Name, f.Name, st.Struct.Name)
+		case d.Device != device:
+			bad("point %s is on device %s, but this block runs on %s", d.Name, d.Device, device)
+		case d.Type.String() != f.Type.String():
+			bad("point %s is %s, but field %s of %s is %s", d.Name, d.Type, f.Name, st.Struct.Name, f.Type)
+		}
+	}
 }
 
 // Place says where an application instance runs.

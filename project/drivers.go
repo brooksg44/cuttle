@@ -113,14 +113,13 @@ func (p *Project) bind(d *Device, file string, m modbus.Manifest, fail func(word
 			return
 		}
 		if x.Name != want.Name { // the driver matches names exactly
-			p.errorf("points", x.Name, "point %s is spelled %s in %s", x.Name, want.Name, file)
+			p.pointErr(x, "point %s is spelled %s in %s", x.Name, want.Name, file)
 		}
 		if x.Role != want.Role {
-			p.errorf("points", x.Name, "point %s is an %s, but %s makes it an %s", x.Name, x.Role, file, want.Role)
+			p.pointErr(x, "point %s is an %s, but %s makes it an %s", x.Name, x.Role, file, want.Role)
 		}
 		if msg, warn := bad(strings.ToUpper(x.Type)); msg != "" {
-			p.errorf("points", x.Name, "point %s: %s", x.Name, msg)
-			p.Diags[len(p.Diags)-1].Warn = warn
+			p.pointErr(x, "point %s: %s", x.Name, msg).Warn = warn
 		}
 	}
 	exactly := func(t string) func(string) (string, bool) {
@@ -148,9 +147,8 @@ func (p *Project) bind(d *Device, file string, m modbus.Manifest, fail func(word
 	}
 	for _, x := range d.Points {
 		if !fed[compile.Key(x.Name)] && x.Role != string(runtime.Setpoint) {
-			p.errorf("points", x.Name, "point %s is not in %s: no field device %s it", x.Name, file,
-				map[string]string{"input": "feeds", "output": "receives"}[x.Role])
-			p.Diags[len(p.Diags)-1].Warn = true
+			p.pointErr(&x, "point %s is not in %s: no field device %s it", x.Name, file,
+				map[string]string{"input": "feeds", "output": "receives"}[x.Role]).Warn = true
 		}
 	}
 	d.Points = append(d.Points, added...)
@@ -214,7 +212,7 @@ func mismatch(t modbus.TagBinding, got string) (msg string, warn bool) {
 	return "", false
 }
 
-// DriverFile reports whether name is a manifest some device's driver reads.
+// DriverFile reports whether name is a driver manifest or point file.
 func (p *Project) DriverFile(name string) bool { return p.files[name] != nil }
 
 // Connected is a running field connection.

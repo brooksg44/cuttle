@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/brooksg44/cuttle/compile"
+	"github.com/brooksg44/cuttle/edit"
 	"github.com/brooksg44/cuttle/lang"
 	"github.com/brooksg44/cuttle/project"
 )
@@ -437,22 +438,49 @@ func complete(st *state, before string) []item {
 }
 
 type dBlock struct {
-	Name     string   `json:"name"`
-	Type     string   `json:"type"`
-	Kind     string   `json:"kind"`
-	Comment  string   `json:"comment,omitempty"`
-	Device   string   `json:"device"`
-	Resource string   `json:"resource"`
-	EI       []string `json:"ei"`
-	EO       []string `json:"eo"`
-	In       []string `json:"in"`
-	Out      []string `json:"out"`
-	Line     int      `json:"line"`
+	Name     string            `json:"name"`
+	Type     string            `json:"type"`
+	Kind     string            `json:"kind"`
+	Comment  string            `json:"comment,omitempty"`
+	Device   string            `json:"device"`
+	Resource string            `json:"resource"`
+	EI       []string          `json:"ei"`
+	EO       []string          `json:"eo"`
+	In       []string          `json:"in"`
+	Out      []string          `json:"out"`
+	Line     int               `json:"line"`
+	At       *[2]int           `json:"at,omitempty"`     // where the editor put it
+	Types    map[string]string `json:"types,omitempty"`  // pin -> data type
+	Params   map[string]string `json:"params,omitempty"` // pin -> ST constant
+}
+
+// dPin is one line of a type's interface.
+type dPin struct {
+	Name string   `json:"name"`
+	Type string   `json:"type,omitempty"`
+	Init string   `json:"init,omitempty"`
+	With []string `json:"with,omitempty"`
+	Line int      `json:"line"`
+}
+type dAlg struct {
+	Name string `json:"name"`
+	Line int    `json:"line"`
+}
+type dType struct {
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`
+	Comment string `json:"comment,omitempty"`
+	Lib     bool   `json:"lib"`
+}
+type dPoint struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
 }
 type dState struct {
 	Name    string    `json:"name"`
 	Line    int       `json:"line"`
 	Actions []dAction `json:"actions"`
+	At      *[2]int   `json:"at,omitempty"`
 }
 type dAction struct {
 	Algorithm string `json:"algorithm"`
@@ -476,6 +504,34 @@ type dModel struct {
 	States      []dState    `json:"states,omitempty"`
 	Transitions []dTrans    `json:"transitions,omitempty"`
 	Instances   []string    `json:"instances"` // where the application uses it
+
+	// What the editor needs. Editable is false for library types.
+	Editable   bool              `json:"editable"`
+	Broken     bool              `json:"broken"` // the text doesn't parse; this is how it last did
+	Pins       map[string][]dPin `json:"pins"`   // by section
+	Algorithms []dAlg            `json:"algorithms"`
+	Library    []dType           `json:"library"`
+	Points     []dPoint          `json:"points"`
+	Places     []string          `json:"places"`
+}
+
+func typesOf(t *lang.Type) map[string]string {
+	m := map[string]string{}
+	for _, vs := range [][]lang.Var{t.In, t.Out} {
+		for _, v := range vs {
+			m[v.Name] = v.Type
+		}
+	}
+	return m
+}
+
+func canonPin(pins []string, n string) string {
+	for _, p := range pins {
+		if strings.EqualFold(p, n) {
+			return p
+		}
+	}
+	return n
 }
 
 // diagram models the named type, or the one at line of file.
@@ -507,6 +563,43 @@ func diagram(st *state, file, name string, line int) any {
 		}
 		walk(st.proj.App, "")
 	}
+	m.Editable, m.Broken = !strings.HasPrefix(d.Pos.File, "stdlib/"), st.broken[d.Pos.File]
+	m.Pins, m.Algorithms, m.Library, m.Points, m.Places = map[string][]dPin{}, []dAlg{}, []dType{}, []dPoint{}, places(st)
+	for k, es := range map[string][]lang.Event{"EVENT_INPUT": d.EventIn, "EVENT_OUTPUT": d.EventOut} {
+		m.Pins[k] = []dPin{}
+		for _, e := range es {
+			m.Pins[k] = append(m.Pins[k], dPin{Name: e.Name, With: e.With, Line: e.Pos.Line})
+		}
+	}
+	for k, vs := range map[string][]lang.Var{"VAR_INPUT": d.In, "VAR_OUTPUT": d.Out, "VAR": d.Internal} {
+		m.Pins[k] = []dPin{}
+		for _, v := range vs {
+			if !v.Const {
+				m.Pins[k] = append(m.Pins[k], dPin{Name: v.Name, Type: v.Type, Init: v.Init, Line: v.Pos.Line})
+			}
+		}
+	}
+	for _, a := range d.Algorithms {
+		m.Algorithms = append(m.Algorithms, dAlg{a.Name, a.Pos.Line})
+	}
+	if d.Kind == lang.Application || d.Kind == lang.Composite {
+		for _, t := range sortedTypes(st) {
+			if t.Kind != lang.Application && t != d {
+				m.Library = append(m.Library, dType{t.Name, t.Kind.String(), t.Comment, strings.HasPrefix(t.Pos.File, "stdlib/")})
+			}
+		}
+		if st.proj != nil {
+			for _, p := range st.proj.Points {
+				m.Points = append(m.Points, dPoint{p.Name, p.Type.String()})
+			}
+		}
+	}
+	at := func(name string) *[2]int {
+		if p, ok := d.Layout[compile.Key(name)]; ok {
+			return &p
+		}
+		return nil
+	}
 	names := func(es []lang.Event) []string {
 		out := []string{}
 		for _, e := range es {
@@ -527,7 +620,7 @@ func diagram(st *state, file, name string, line int) any {
 	case lang.Basic:
 		m.Kind = "ecc"
 		for _, x := range d.States {
-			s := dState{Name: x.Name, Line: x.Pos.Line, Actions: []dAction{}}
+			s := dState{Name: x.Name, Line: x.Pos.Line, At: at(x.Name), Actions: []dAction{}}
 			for _, a := range x.Actions {
 				s.Actions = append(s.Actions, dAction{a.Algorithm, a.Output})
 			}
@@ -546,16 +639,27 @@ func diagram(st *state, file, name string, line int) any {
 		}
 	default:
 		m.Kind = "network"
-		const in, out = "inputs", "outputs"
+		const in, out = edit.Inputs, edit.Outputs
 		if !m.App {
 			m.Blocks = append(m.Blocks,
-				dBlock{Name: in, Type: d.Name, Kind: "boundary", EI: []string{}, In: []string{}, EO: names(d.EventIn), Out: vars(d.In), Line: d.Pos.Line},
-				dBlock{Name: out, Type: d.Name, Kind: "boundary", EI: names(d.EventOut), In: vars(d.Out), EO: []string{}, Out: []string{}, Line: d.Pos.Line})
+				dBlock{Name: in, Type: d.Name, Kind: "boundary", EI: []string{}, In: []string{}, EO: names(d.EventIn), Out: vars(d.In), Line: d.Pos.Line, At: at(in), Types: typesOf(d)},
+				dBlock{Name: out, Type: d.Name, Kind: "boundary", EI: names(d.EventOut), In: vars(d.Out), EO: []string{}, Out: []string{}, Line: d.Pos.Line, At: at(out), Types: typesOf(d)})
 		}
 		for _, x := range d.Instances {
-			b := dBlock{Name: x.Name, Type: x.Type, Line: x.Pos.Line, EI: []string{}, EO: []string{}, In: []string{}, Out: []string{}}
+			b := dBlock{Name: x.Name, Type: x.Type, Line: x.Pos.Line, At: at(x.Name), Params: map[string]string{}, EI: []string{}, EO: []string{}, In: []string{}, Out: []string{}}
 			if t := st.types[compile.Key(x.Type)]; t != nil {
 				b.Kind, b.Comment, b.EI, b.EO, b.In, b.Out = t.Kind.String(), t.Comment, names(t.EventIn), names(t.EventOut), vars(t.In), vars(t.Out)
+				b.Types = typesOf(t)
+			}
+			for _, p := range x.Params {
+				b.Params[canonPin(b.In, p.Name)] = p.Value
+			}
+			for _, c := range d.DataConns { // a literal wired to a pin is a parameter too
+				if a, p, _ := strings.Cut(c.Dst, "."); strings.EqualFold(a, x.Name) {
+					if s, _, dotted := strings.Cut(c.Src, "."); !dotted && pin(d, s, true) == nil || dotted && findInst(d, s) == nil {
+						b.Params[canonPin(b.In, p)] = c.Src
+					}
+				}
 			}
 			if m.App && st.proj != nil {
 				pl := st.proj.Place(x.Name)
