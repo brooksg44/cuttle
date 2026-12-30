@@ -3,16 +3,20 @@
 #
 #   cuttle check .   compile and cross-check everything
 #   cuttle test .    the acceptance suite (compressor_station_test.yaml), in virtual time
-#   cuttle run .     dashboard on http://127.0.0.1:8081, polling OIP on 127.0.0.1:5020
+#   cuttle run .     polls OIP on 127.0.0.1:5020; the blocks running are on http://127.0.0.1:8081,
+#                    the operator screen on http://127.0.0.1:8081/hmi/
 #
 #   app.fb       the application: what is connected to what
 #   station.fb   buttons, station sequence, ESD, lead/lag, scrubber and cooler, panel
 #   load.fb      PIC-102 and PIC-101, low select, split range
 #   unit.fb      one compressor unit: sequence, shutdowns, anti-surge
 #   types.st     the structures that travel between them
+#   hmi/         the operator screen
 name: compressor-station
 server:
   addr: "127.0.0.1:8081"
+  hmi: hmi    # the operator screen, at /hmi/; the blocks running are at /
+  events: [buttons.DO_START, station.STOP, buttons.DO_RESET, unit1.DO_START, unit1.DO_STOP, unit2.DO_START, unit2.DO_STOP]
 devices:
   - name: STATION
     point-files: [tags/io.yaml, tags/station.yaml]

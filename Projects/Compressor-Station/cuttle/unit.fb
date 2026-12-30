@@ -8,6 +8,7 @@ EVENT_INPUT
   REQ WITH In, Yard, SP, Asc, Mode, Start, Stop, StationReady, LoadSpeed, CapacityRecycle, Trips;
   PROT WITH In, SP, Trips;
   RESET WITH In, SP, Trips;
+  DO_START; DO_STOP;          // the operator screen's buttons
 END_EVENT
 EVENT_OUTPUT
   CNF WITH Out, Step, Loaded, Done, Available;
@@ -34,6 +35,8 @@ FBS
 END_FBS
 EVENT_CONNECTIONS
   REQ TO sense.REQ;
+  DO_START TO sense.DO_START;
+  DO_STOP TO sense.DO_STOP;
   sense.CNF TO seq.REQ;      // first, so that uic sees the step it ends in
   sense.CNF TO uic.REQ;
   uic.CNF TO outs.REQ;
@@ -94,9 +97,10 @@ DATA_CONNECTIONS
 END_CONNECTIONS
 END_FUNCTION_BLOCK
 
-// Times the step, and the two pressures and speeds that must hold; finds the start edge
+(* Times the step, and the two pressures and speeds that must hold; finds the start edge. DO_START and DO_STOP are the
+   operator screen's: each is held for the next REQ, where it counts like a press of the unit's own button. *)
 FUNCTION_BLOCK UnitSense
-EVENT_INPUT REQ WITH In, Start, Stop, Step; END_EVENT
+EVENT_INPUT REQ WITH In, Start, Stop, Step; DO_START; DO_STOP; END_EVENT
 EVENT_OUTPUT CNF WITH StartEdge, StopReq, ET, LubeHeld, CrankHeld; END_EVENT
 VAR_INPUT
   In : UnitIn;
@@ -113,13 +117,25 @@ VAR
   edge : R_TRIG;
   inStep, lube, crank : TON;
   was : INT;
+  askedStart, askedStop : BOOL;
 END_VAR
-EC_STATES WAIT; RUN : Sense -> CNF; END_STATES
-EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+EC_STATES WAIT; RUN : Sense -> CNF; ASK_START : NoteStart; ASK_STOP : NoteStop; END_STATES
+EC_TRANSITIONS
+  WAIT TO RUN := REQ;
+  WAIT TO ASK_START := DO_START;
+  WAIT TO ASK_STOP := DO_STOP;
+  RUN TO WAIT := 1;
+  ASK_START TO WAIT := 1;
+  ASK_STOP TO WAIT := 1;
+END_TRANSITIONS
+ALGORITHM NoteStart IN ST: askedStart := TRUE; END_ALGORITHM
+ALGORITHM NoteStop IN ST: askedStop := TRUE; END_ALGORITHM
 ALGORITHM Sense IN ST:
   edge(CLK := In.PB_Start OR Start);
-  StartEdge := edge.Q;
-  StopReq := NOT In.PB_Stop_NC OR Stop;
+  StartEdge := edge.Q OR askedStart;
+  StopReq := NOT In.PB_Stop_NC OR Stop OR askedStop;
+  askedStart := FALSE;
+  askedStop := FALSE;
   inStep(IN := Step = was, PT := T#24H);
   was := Step;
   ET := inStep.ET;

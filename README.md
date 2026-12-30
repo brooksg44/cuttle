@@ -208,8 +208,8 @@ server:
 
 A page can load `/hmi.css` and `/hmi.js`, which give it live values, writes,
 trends and number entries with no build step; [server/hmi.js](server/hmi.js)
-starts with how to use it, and the [paper machine](Projects/PaperMachine/cuttle/hmi/index.html)
-is a full example. `cuttle build` takes the folder along.
+starts with how to use it, and the [compressor station](Projects/Compressor-Station/cuttle/hmi/index.html)
+and [paper machine](Projects/PaperMachine/cuttle/hmi/index.html) are full examples. `cuttle build` takes the folder along.
 
 ## API and safety
 

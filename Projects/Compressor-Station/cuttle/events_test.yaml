@@ -38,3 +38,45 @@ tests:
       - given: { CapRecycleBand: 0.0, U1_PT_Suction: 600.0, U1_PT_Discharge: 800.0, U1_FT_Flow: 300.0 }
         advance: 300ms
         expect: { load.CapacityRecycle: 0.0, unit1.uic.Pos: 100.0, U1_ASV_CloseDemand: 0.0 }
+
+  - name: the operator screen starts and stops the station
+    steps:
+      - given: { PT100_Upstream: 700.0, PT101_Suction: 600.0, ZSO101_SV: true }
+        send: [buttons.DO_START]
+        expect: { station.State: 1, SV101_OpenCmd: true }
+      - send: [station.STOP]
+        advance: 200ms
+        expect: { station.State: 0, SV101_OpenCmd: false }
+      - given: { PB_StationStop_NC: false }          # the panel's STOP held in wins
+        send: [buttons.DO_START]
+        expect: { station.State: 0, SV101_OpenCmd: false }
+
+  - name: the operator screen starts and stops a unit, once per press
+    steps:
+      - given: { PT100_Upstream: 700.0, PT101_Suction: 695.0, ZSO101_SV: true }
+        send: [unit2.DO_START]                       # the yard is not ready: refused, and not kept for later
+        advance: 1s
+        expect: { unit2.Step: 0 }
+      - send: [buttons.DO_START]
+        advance: 1s
+        expect: { station.State: 2, unit2.Step: 0 }
+      - send: [unit2.DO_START]
+        advance: 200ms
+        expect: { unit2.Step: 1, unit1.Step: 0, U2_LubePumpCmd: true }
+      - send: [unit2.DO_STOP]
+        advance: 200ms
+        expect: { unit2.Step: 13, unit2.sense.StopReq: false }
+      - until: 25s
+        expect: { unit2.Step: 0 }
+      - advance: 1s
+        expect: { unit2.Step: 0, U2_LubePumpCmd: false }
+
+  - name: the operator screen's reset is refused while the cause is there, like the panel's
+    steps:
+      - given: { FD202_Fire: true }
+        send: [buttons.DO_RESET]
+        expect: { esd.ESD: true, esd.FirstOut: 4 }
+      - given: { FD202_Fire: false }
+        expect: { esd.ESD: true }
+      - send: [buttons.DO_RESET]
+        expect: { esd.ESD: false, esd.FirstOut: 0, unit1.Trip: false, BDV104_CloseCmd: true }
