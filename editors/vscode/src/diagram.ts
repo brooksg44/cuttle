@@ -25,6 +25,7 @@ export class Diagram implements vscode.Disposable {
   /** The last model drawn and message received, for tests. */
   model?: Model;
   drawn?: { shapes: number; error?: string };
+  said?: string;
 
   constructor(private readonly ext: vscode.Uri, private readonly client: () => LanguageClient | undefined, private readonly live: Live) {
     let t: NodeJS.Timeout | undefined;
@@ -42,6 +43,8 @@ export class Diagram implements vscode.Disposable {
         this.current = '';
         soon();
       }),
+      // What kept the project from being drawn may have been put right.
+      vscode.languages.onDidChangeDiagnostics(() => { if (this.panel && !this.model) soon(); }),
       live.onData(d => this.panel?.webview.postMessage({ type: 'live', instances: d as Instance[] })),
     ];
   }
@@ -54,7 +57,7 @@ export class Diagram implements vscode.Disposable {
     if (!this.panel) {
       const p = this.panel = vscode.window.createWebviewPanel('cuttle.diagram', 'cuttle', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
         { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.joinPath(this.ext, 'out')] });
-      p.onDidDispose(() => { this.panel = undefined; this.live.watch = undefined; });
+      p.onDidDispose(() => { this.panel = undefined; this.model = undefined; this.live.watch = undefined; });
       p.webview.onDidReceiveMessage(m => this.receive(m));
       p.webview.html = this.html(p.webview);
     } else {
@@ -161,17 +164,35 @@ export class Diagram implements vscode.Disposable {
     await vscode.window.showTextDocument(uri, { viewColumn: seen?.viewColumn ?? vscode.ViewColumn.One, preserveFocus: !focus, selection: new vscode.Range(at, at) });
   }
 
-  private async refresh(): Promise<void> {
+  /** Says why there is no picture, unless an earlier one is still up. */
+  private none(text: string): void {
+    if (this.model) return;
+    this.said = text;
+    this.panel?.webview.postMessage({ type: 'none', text });
+  }
+
+  private why(): string {
+    const doc = this.doc?.path ?? '';
+    for (const [uri, ds] of vscode.languages.getDiagnostics()) {
+      const e = ds.find(d => d.severity === vscode.DiagnosticSeverity.Error);
+      if (e && uri.path.endsWith('/cuttle.yaml') && doc.startsWith(uri.path.slice(0, -'cuttle.yaml'.length))) return `Nothing to draw until this is fixed: ${e.message}`;
+    }
+    return 'Nothing to draw: there is no block or application in this file yet.';
+  }
+
+  async refresh(): Promise<void> {
     const c = this.client();
-    if (!this.panel || !this.doc || !c) return;
+    if (!this.panel || !this.doc) return;
+    if (!c) return this.none('The cuttle language server is not running.');
     const ask = (name: string) => c.sendRequest<Model | null>('cuttle/diagram', { textDocument: { uri: this.doc!.toString() }, name, position: { line: this.line, character: 0 } });
     let m: Model | null = null;
     try {
       while (this.stack.length && !(m = await ask(this.stack[this.stack.length - 1]))) this.stack.pop(); // renamed or deleted
       // Edits move lines about, so stay with the type, not the line.
       m ??= (this.current ? await ask(this.current) : null) ?? await ask('');
-    } catch { return; }
-    if (!m || !this.panel) return;
+    } catch (e) { return this.none(e instanceof Error ? e.message : String(e)); }
+    if (!this.panel) return;
+    if (!m) return this.none(this.why());
     if (!this.stack.length) this.current = m.name;
     this.live.watch = this.doc;
     const opened = this.stack.length > 0, s = JSON.stringify([m, opened]);

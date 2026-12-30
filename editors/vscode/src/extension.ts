@@ -1,3 +1,4 @@
+import { unwatchFile, watchFile } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { LanguageClient } from 'vscode-languageclient/node';
@@ -7,6 +8,8 @@ import { Live } from './live';
 import { testing } from './tests';
 
 let client: LanguageClient | undefined;
+let watched: string | undefined;
+let diagram: Diagram | undefined;
 
 async function startServer(ctx: vscode.ExtensionContext): Promise<void> {
   const old = client;
@@ -20,6 +23,12 @@ async function startServer(ctx: vscode.ExtensionContext): Promise<void> {
     }
     return;
   }
+  // A newly installed cuttle should be the one in use: the old one may not know what the project now says.
+  if (watched) unwatchFile(watched);
+  watched = command;
+  watchFile(command, { interval: 2000, persistent: false }, (now, before) => {
+    if (now.mtimeMs && now.mtimeMs !== before.mtimeMs) startServer(ctx);
+  });
   const c = new LanguageClient('cuttle', 'cuttle', { command, args: ['lsp'] }, {
     documentSelector: [
       { scheme: 'file', language: 'cuttle' },
@@ -31,6 +40,7 @@ async function startServer(ctx: vscode.ExtensionContext): Promise<void> {
   try {
     await c.start();
     client = c;
+    await diagram?.refresh();
   } catch (e) {
     vscode.window.showErrorMessage(`${command} lsp did not start: ${e instanceof Error ? e.message : e}. It may be too old a version.`);
   }
@@ -41,16 +51,16 @@ let watcher: vscode.FileSystemWatcher;
 export async function activate(ctx: vscode.ExtensionContext) {
   watcher = vscode.workspace.createFileSystemWatcher('**/{cuttle.yaml,*.yaml,*.fb,*.st}');
   const live = new Live(() => client);
-  const diagram = new Diagram(ctx.extensionUri, () => client, live);
+  const view = diagram = new Diagram(ctx.extensionUri, () => client, live);
   const command = (id: string, f: () => unknown) => vscode.commands.registerCommand('cuttle.' + id, f);
-  ctx.subscriptions.push(watcher, live, diagram, testing(),
+  ctx.subscriptions.push(watcher, live, view, testing(),
     vscode.workspace.registerTextDocumentContentProvider('cuttle-stdlib', {
       provideTextDocumentContent: uri => client?.sendRequest<string>('cuttle/stdlib', { textDocument: { uri: uri.toString() } }),
     }),
     command('restartServer', () => startServer(ctx)),
     command('showDiagram', () => {
       const e = vscode.window.activeTextEditor;
-      if (e?.document.languageId === 'cuttle') return diagram.show(e);
+      if (e?.document.languageId === 'cuttle') return view.show(e);
       vscode.window.showInformationMessage('Open a .fb file first.');
     }),
     command('toggleLive', () => {
@@ -96,4 +106,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   return { live, diagram }; // for the integration test
 }
 
-export function deactivate() { return client?.dispose(); }
+export function deactivate() {
+  if (watched) unwatchFile(watched);
+  return client?.dispose();
+}

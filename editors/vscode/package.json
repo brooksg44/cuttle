@@ -2,54 +2,134 @@
   "name": "cuttle-iec61499",
   "displayName": "cuttle IEC 61499",
   "description": "IEC 61499 function blocks as text: diagnostics, navigation, a visual editor, live diagrams, tests and live values for cuttle projects.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "brooksg44",
   "private": true,
   "license": "Apache-2.0",
-  "repository": { "type": "git", "url": "https://github.com/brooksg44/cuttle.git", "directory": "editors/vscode" },
-  "engines": { "vscode": "^1.90.0" },
-  "categories": ["Programming Languages", "Testing", "Visualization"],
-  "keywords": ["IEC 61499", "PLC", "function block", "4diac", "automation"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/brooksg44/cuttle.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Testing",
+    "Visualization"
+  ],
+  "keywords": [
+    "IEC 61499",
+    "PLC",
+    "function block",
+    "4diac",
+    "automation"
+  ],
   "main": "./out/extension.js",
-  "activationEvents": ["workspaceContains:**/cuttle.yaml"],
+  "activationEvents": [
+    "workspaceContains:**/cuttle.yaml"
+  ],
   "capabilities": {
-    "untrustedWorkspaces": { "supported": false, "description": "The extension runs the cuttle CLI on the project's files." },
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The extension runs the cuttle CLI on the project's files."
+    },
     "virtualWorkspaces": false
   },
   "contributes": {
     "languages": [
-      { "id": "cuttle", "aliases": ["IEC 61499 (cuttle)", "cuttle"], "extensions": [".fb"], "configuration": "./language-configuration.json" }
+      {
+        "id": "cuttle",
+        "aliases": [
+          "IEC 61499 (cuttle)",
+          "cuttle"
+        ],
+        "extensions": [
+          ".fb"
+        ],
+        "configuration": "./language-configuration.json"
+      }
     ],
     "grammars": [
-      { "language": "cuttle", "scopeName": "source.cuttle", "path": "./syntaxes/cuttle.tmLanguage.json" }
+      {
+        "language": "cuttle",
+        "scopeName": "source.cuttle",
+        "path": "./syntaxes/cuttle.tmLanguage.json"
+      }
     ],
-    "snippets": [{ "language": "cuttle", "path": "./snippets.json" }],
+    "snippets": [
+      {
+        "language": "cuttle",
+        "path": "./snippets.json"
+      }
+    ],
     "commands": [
-      { "command": "cuttle.showDiagram", "title": "Open Visual Editor", "category": "cuttle", "icon": "$(type-hierarchy)" },
-      { "command": "cuttle.run", "title": "Run Project", "category": "cuttle", "icon": "$(play)" },
-      { "command": "cuttle.openDashboard", "title": "Open Dashboard", "category": "cuttle" },
-      { "command": "cuttle.toggleLive", "title": "Toggle Live Values", "category": "cuttle" },
-      { "command": "cuttle.newProject", "title": "New Project...", "category": "cuttle" },
-      { "command": "cuttle.restartServer", "title": "Restart Language Server", "category": "cuttle" }
+      {
+        "command": "cuttle.showDiagram",
+        "title": "Open Visual Editor",
+        "category": "cuttle",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "cuttle.run",
+        "title": "Run Project",
+        "category": "cuttle",
+        "icon": "$(play)"
+      },
+      {
+        "command": "cuttle.openDashboard",
+        "title": "Open Dashboard",
+        "category": "cuttle"
+      },
+      {
+        "command": "cuttle.toggleLive",
+        "title": "Toggle Live Values",
+        "category": "cuttle"
+      },
+      {
+        "command": "cuttle.newProject",
+        "title": "New Project...",
+        "category": "cuttle"
+      },
+      {
+        "command": "cuttle.restartServer",
+        "title": "Restart Language Server",
+        "category": "cuttle"
+      }
     ],
     "menus": {
       "editor/title": [
-        { "command": "cuttle.showDiagram", "when": "resourceLangId == cuttle", "group": "navigation@1" },
-        { "command": "cuttle.run", "when": "resourceLangId == cuttle", "group": "navigation@2" }
+        {
+          "command": "cuttle.showDiagram",
+          "when": "resourceLangId == cuttle",
+          "group": "navigation@1"
+        },
+        {
+          "command": "cuttle.run",
+          "when": "resourceLangId == cuttle",
+          "group": "navigation@2"
+        }
       ],
       "commandPalette": [
-        { "command": "cuttle.showDiagram", "when": "editorLangId == cuttle" }
+        {
+          "command": "cuttle.showDiagram",
+          "when": "editorLangId == cuttle"
+        }
       ]
     },
     "configuration": {
       "title": "cuttle",
       "properties": {
         "cuttle.cliPath": {
-          "type": "string", "default": "", "scope": "machine",
+          "type": "string",
+          "default": "",
+          "scope": "machine",
           "markdownDescription": "Full path of the `cuttle` command. Empty: look on `PATH`, then in Go's `bin` directory."
         },
         "cuttle.liveValues": {
-          "type": "boolean", "default": true,
+          "type": "boolean",
+          "default": true,
           "description": "Show values, states and event counts beside the application while the project is running."
         }
       }
