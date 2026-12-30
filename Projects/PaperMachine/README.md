@@ -5,6 +5,8 @@ function blocks running in cuttle, built for learning how basis weight and moist
 Nautilus (IEC 61131-3) project of the same name; the machine, I/O map, tuning and lessons are unchanged.
 
 **Start with [docs/LEARN.md](docs/LEARN.md)**: nine short lessons you run on the machine, each with the numbers to expect.
+**[Detailed_Code_Explanation.md](Detailed_Code_Explanation.md)** walks through the program: the machine model, every function block,
+the operator screen and the tests, with the reasoning behind them.
 
 The process, the control scheme and the tuning are those of *Interactive Control Engineering*, volume 6, chapter 3.
 

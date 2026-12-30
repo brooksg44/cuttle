@@ -1,8 +1,9 @@
 (* The station: buttons, sequence, ESD, lead/lag, scrubber and cooler, panel. *)
 
-// Turns presses of the panel's buttons into events
+(* Commands. They come from presses of the panel's buttons, or straight in as events from the operator screen
+   (server.events in cuttle.yaml). *)
 FUNCTION_BLOCK Buttons
-EVENT_INPUT IND WITH Panel; END_EVENT
+EVENT_INPUT IND WITH Panel; DO_START; DO_RESET; END_EVENT
 EVENT_OUTPUT START; RESET; SP_UP; SP_DOWN; END_EVENT
 VAR_INPUT Panel : PanelIn; END_VAR
 VAR
@@ -19,6 +20,8 @@ EC_STATES
 END_STATES
 EC_TRANSITIONS
   IDLE TO EDGES := IND;
+  IDLE TO STARTED := DO_START;
+  IDLE TO RESETTING := DO_RESET;
   EDGES TO STARTED := [isStart];
   EDGES TO RESETTING := [isReset];
   EDGES TO UP := [isUp];
@@ -55,6 +58,7 @@ FUNCTION_BLOCK Station
 EVENT_INPUT
   REQ WITH Panel, Yard, SP, ESD, Loaded1, Loaded2, Done1, Done2;
   START WITH Panel, Yard, SP, ESD, Loaded1, Loaded2, Done1, Done2;
+  STOP WITH ESD;   // from the operator screen; the panel's STOP is a level, in Panel
   TIMEOUT;
 END_EVENT
 EVENT_OUTPUT
@@ -87,14 +91,17 @@ EC_TRANSITIONS
   DOWN TO PRESSURIZING := START [Panel.PB_StationStop_NC];
   PRESSURIZING TO ESD_SHUT := [ESD];
   PRESSURIZING TO STOPPING := [NOT Panel.PB_StationStop_NC];
+  PRESSURIZING TO STOPPING := STOP;
   PRESSURIZING TO READY := [Yard.ZSO101_SV AND ABS(Yard.PT101_Suction - Yard.PT100_Upstream) < SP.PressurizedDP];
   PRESSURIZING TO GAVE_UP := TIMEOUT;
   GAVE_UP TO DOWN := 1;
   READY TO ESD_SHUT := [ESD];
   READY TO STOPPING := [NOT Panel.PB_StationStop_NC];
+  READY TO STOPPING := STOP;
   READY TO ONLINE := [Loaded1 OR Loaded2];
   ONLINE TO ESD_SHUT := [ESD];
   ONLINE TO STOPPING := [NOT Panel.PB_StationStop_NC];
+  ONLINE TO STOPPING := STOP;
   ONLINE TO READY := [NOT (Loaded1 OR Loaded2)];
   STOPPING TO ESD_SHUT := [ESD];
   STOPPING TO DOWN := [Done1 AND Done2];

@@ -12,15 +12,21 @@ unchanged.
 | `cuttle/load.fb` | PIC-102 with the PIC-101 suction override (low select), split range | `control.fbd` |
 | `cuttle/unit.fb` | one compressor unit, used twice: start/stop sequence, shutdowns with first-out, anti-surge | `lib/unit_sequencer.st`, `lib/unit_protection.ld`, `lib/antisurge.fbd` |
 | `cuttle/types.st` | the structures that travel on the connections | |
+| `cuttle/hmi/index.html` | the operator screen | |
 | `cuttle/tags/station.yaml` | the setpoints | the same file |
 
 **What is different.** The sequences are execution control charts you can open and edit as diagrams in VS Code
 (*cuttle: Open Visual Editor*). A trip is an event: the protection blocks run when a trip input changes, not on the
-next scan. The Nautilus web HMI and its alarm list (acknowledge, shelve, journal) were not migrated; use the panel
-in OIP, or the dashboard.
+next scan. The Nautilus project had only the yard panel; this one also has an operator screen.
 
-**[Detailed_Code_Explanation.md](Detailed_Code_Explanation.md)** walks through the process model, the tools and the
-reasoning behind the control. Its code listings are the Nautilus originals; the table above says where each went.
+**The operator screen**, at <http://127.0.0.1:8081/hmi/>, has a live drawing of the station, trends, active alarms with
+their first-out cause, both units with their start and stop buttons, the pressure setpoints and the loop tuning. Three
+things stay on the yard panel: the ESD buttons, the AUTO/MAN and lead selectors, and the gas and fire inputs. Alarm and
+shutdown limits are not on the screen; they are in `cuttle/tags/station.yaml` and the block view. In AUTO, lead/lag may
+start again a unit you stop, as it does after the unit's own STOP button.
+
+**[Detailed_Code_Explanation.md](Detailed_Code_Explanation.md)** walks through all of the code: the process model, the tools, every
+function block, the operator screen and the tests, with the reasoning behind them.
 
 The process follows `~/Resume/Gas_Pipeline_Control_Processes.md` (sections 2 and 10). The section numbers
 cited in the block comments point there.
@@ -77,8 +83,8 @@ Each unit's anti-surge valve (ASV) recycles gas from its compressor's discharge 
    ```
    cd cuttle
    cuttle check .    # 0 errors
-   cuttle test .     # 36 acceptance tests in virtual time
-   cuttle run .      # dashboard and API on http://127.0.0.1:8081
+   cuttle test .     # 39 acceptance tests in virtual time
+   cuttle run .      # operator screen on http://127.0.0.1:8081/hmi/, the blocks running on http://127.0.0.1:8081
    ```
    If OIP runs on another computer, change `host:` in `modbus_manifest.yaml` (better: in the map in
    `tools/build_project.py`, then rebuild).
@@ -132,7 +138,7 @@ Step-by-step recipes for surge and for every first-out code are in
 
 ## Panel and I/O
 
-The complete map is in `oip/oip_io_map.csv`: 124 points, with point name, OIP address, Modbus table and
+The complete map is in `oip/oip_io_map.csv`: 125 points, with point name, OIP address, Modbus table and
 offset, scaling and description. It is generated, together with `oip/scene.json`,
 `cuttle/modbus_manifest.yaml` and `cuttle/tags/io.yaml`, by **`tools/build_project.py`**, the one place
 the map is edited.
@@ -164,13 +170,14 @@ tools/
   build_station_part.py      the station's 3D rig → parts/user.compressor-station/manifest.json
   oip_server.js              bench stand-in for OIP (Modbus TCP + HTTP) running the real behavior.js
   oip_mock.js                the part runtime the two scripts above use
+  test_hmi.mjs               the operator screen in headless Chrome, on its own simulator and ports (--full loads a unit)
   test_part.js               offline checks: scene params, rig vs behavior, open-loop physics
 ```
 
 ## What has been verified, and what hasn't
 
-- `cuttle check`: 0 errors. `cuttle test`: 36/36. 32 of them are the Nautilus project's own tests, converted; the
-  rest cover what events add.
+- `cuttle check`: 0 errors. `cuttle test`: 39/39. 32 of them are the Nautilus project's own tests, converted; the
+  rest cover what events add and the operator screen's commands.
 - **Side by side with the Nautilus original**, each controlling its own copy of `tools/oip_server.js` (the real
   `behavior.js` over real Modbus TCP) through the same 150 s: station start, unit 1 to loaded, a manual start of
   unit 2, two setpoint steps, a unit 2 stop, an ESD and a reset. Every output went through the same states in the

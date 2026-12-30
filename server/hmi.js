@@ -8,6 +8,16 @@
 //   hmi.send('buttons.START')               send an event listed in server.events
 //   hmi.error                               why the last write was refused, or ''
 //   hmi.online, hmi.fault, hmi.badSources   the health of what is on the screen
+//
+// Controls that keep themselves up to date; host is an element's id, or nothing to place the result yourself:
+//
+//   hmi.text('speed', () => hmi.num('ST401_Speed'))            the text of an element
+//   hmi.field('grade', 'WeightSP', {label, unit, min, max})    a number entry for a setpoint; see number below
+//   hmi.check('modes', 'QcsAuto', 'Automatic')                 a checkbox for a BOOL setpoint
+//   hmi.command('cmds', 'Start', () => hmi.send('x.START'), () => hmi.get('seq.Step') === 0)
+//                                                              a button, usable while the last function says so
+//   hmi.live(f)                                                call f on every update
+//   hmi.health(banner)                                         fill a banner; returns a word for what is wrong, or ''
 'use strict';
 const CuttleHMI = (() => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -24,7 +34,40 @@ const CuttleHMI = (() => {
       stale: k => k.toLowerCase() in bad,
       set: (name, value) => post('point', name, value),
       send: name => post('event', name),
+      live: f => { live.push(f); },
+      text: (id, f) => hmi.live(() => { const e = document.getElementById(id), t = f(); if (e.textContent !== t) e.textContent = t; }),
+      field(host, point, o) {
+        const f = number({ ...o, onset: v => hmi.set(point, o.whole ? Math.round(v) : v) });
+        place(host, f.el);
+        hmi.live(() => f.show(hmi.get(point)));
+        return f.el;
+      },
+      check(host, point, text, name = text) {
+        const c = el('input', { type: 'checkbox' });
+        c.setAttribute('aria-label', name);
+        c.onchange = () => hmi.set(point, c.checked);
+        hmi.live(() => { c.checked = hmi.get(point) === true; });
+        return place(host, el('label', {}, c, ' ' + text));
+      },
+      command(host, text, run, allowed = () => true, name = text) {
+        const b = el('button', { textContent: text, disabled: true });
+        b.setAttribute('aria-label', name);
+        b.onclick = run;
+        gates.push(() => { b.disabled = !hmi.online || !values.size || !allowed(); });
+        return place(host, b);
+      },
+      health(banner) {
+        const lines = [!hmi.online && values.size ? 'The controller is not answering. These are the last values received.' : '',
+          hmi.fault ? 'The controller has halted. ' + hmi.fault : '',
+          hmi.online && hmi.badSources.length ? 'The controller has no connection to the machine. Measurements are the last ones received.' : '',
+          hmi.error ? 'The controller refused a change. ' + hmi.error : ''].filter(Boolean).join('\n');
+        banner.hidden = !lines;
+        if (banner.textContent !== lines) banner.textContent = lines;
+        return !hmi.online ? (values.size ? 'Controller offline' : 'Connecting') : hmi.fault ? 'Controller halted' : hmi.badSources.length ? 'No machine' : '';
+      },
     };
+    const live = [], gates = [], place = (host, e) => { if (host) document.getElementById(host).append(e); return e; };
+    const update = () => { if (values.size) for (const f of live) f(); for (const f of gates) f(); show(hmi); };
     async function post(what, name, value) {
       const headers = { 'Content-Type': 'application/json' }, token = sessionStorage.getItem('cuttle-token');
       if (token) headers.Authorization = 'Bearer ' + token;
@@ -35,18 +78,18 @@ const CuttleHMI = (() => {
         if (!r.ok) err = `${name}: ${(await r.json()).error}`;
       } catch { err = `${name}: the controller did not answer`; }
       hmi.error = err;
-      show(hmi);
+      update();
       return !err;
     }
     function askToken() {
       if (document.getElementById('cuttle-token')) return;
       const i = el('input', { id: 'cuttle-token', type: 'password', placeholder: 'write token' });
       i.setAttribute('aria-label', 'Write token');
-      i.onchange = () => { sessionStorage.setItem('cuttle-token', i.value); i.remove(); hmi.error = ''; show(hmi); };
+      i.onchange = () => { sessionStorage.setItem('cuttle-token', i.value); i.remove(); hmi.error = ''; update(); };
       document.querySelector('header').append(i);
       i.focus();
     }
-    const offline = () => { hmi.online = false; document.documentElement.classList.add('offline'); show(hmi); };
+    const offline = () => { hmi.online = false; document.documentElement.classList.add('offline'); update(); };
     let quiet;
     const stream = new EventSource('/api/stream');
     stream.onmessage = e => {
@@ -62,7 +105,7 @@ const CuttleHMI = (() => {
       document.documentElement.classList.remove('offline');
       // The controller speaks at least every 2 s; a dead network says nothing at all.
       clearTimeout(quiet); quiet = setTimeout(offline, 6000);
-      show(hmi);
+      update();
     };
     stream.onerror = offline;
     return hmi;
