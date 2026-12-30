@@ -3,12 +3,15 @@
 package server
 
 import (
+	"bytes"
 	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"mime"
 	"net/http"
+	"path"
 	"strings"
 	"time"
 
@@ -21,6 +24,14 @@ var dashboard []byte
 
 //go:embed diagram.js
 var diagram []byte
+
+// The toolkit that a project's operator pages may use.
+//
+//go:embed hmi.js
+var hmiJS []byte
+
+//go:embed hmi.css
+var hmiCSS []byte
 
 type Options struct {
 	Project *project.Project
@@ -63,10 +74,11 @@ type network struct {
 	Events [][2]string `json:"events"`
 	Data   [][2]string `json:"data"`
 	Send   []string    `json:"send"`
+	HMI    bool        `json:"hmi,omitempty"` // there is an operator screen at /hmi/
 }
 
 func describe(p *project.Project) network {
-	n := network{Name: p.Manifest.Name, App: p.App.Name, Send: p.Manifest.Server.Events, Events: [][2]string{}, Data: [][2]string{}}
+	n := network{Name: p.Manifest.Name, App: p.App.Name, Send: p.Manifest.Server.Events, HMI: p.Manifest.Server.HMI != "", Events: [][2]string{}, Data: [][2]string{}}
 	for i, in := range p.App.Insts {
 		pl := p.Place(in.Name)
 		b := block{Name: in.Name, Type: in.Type.Name, Kind: in.Type.Kind.String(), Comment: in.Type.Decl.Comment, Device: pl.Device, Resource: pl.Resource,
@@ -146,10 +158,29 @@ func New(o Options) http.Handler {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(dashboard)
 	})
-	mux.HandleFunc("GET /diagram.js", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		w.Write(diagram)
-	})
+	for name, b := range map[string][]byte{"diagram.js": diagram, "hmi.js": hmiJS, "hmi.css": hmiCSS} {
+		mux.HandleFunc("GET /"+name, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
+			w.Write(b)
+		})
+	}
+	if o.Project.Manifest.Server.HMI != "" {
+		root := path.Clean(o.Project.Manifest.Server.HMI)
+		mux.HandleFunc("GET /hmi/{file...}", func(w http.ResponseWriter, r *http.Request) {
+			name := path.Join(root, r.PathValue("file"))
+			if strings.HasSuffix(r.URL.Path, "/") {
+				name = path.Join(name, "index.html")
+			}
+			// Read whole: a built controller's files are in a zip, and can't seek.
+			b, err := fs.ReadFile(o.Project.FS, name)
+			if !o.Project.HMIFile(name) || err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Cache-Control", "no-cache")
+			http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(b))
+		})
+	}
 	mux.HandleFunc("GET /api/network", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, net) })
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, snap()) })
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {

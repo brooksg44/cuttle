@@ -17,6 +17,7 @@ When behaviour changes, add or change a test.
 | `cuttle.yaml` | devices, points (field I/O and setpoints), mapping of blocks to devices |
 | `*.fb` | `FUNCTION_BLOCK` types and the one `APPLICATION` |
 | `*.st` | 61131-3 `TYPE`s, `FUNCTION`s and `FUNCTION_BLOCK`s that algorithms may use |
+| `hmi/` | operator web pages served at `/hmi/`, if `server.hmi: hmi`; they use `/hmi.js` |
 | `*_test.yaml` | acceptance tests; they never touch a device |
 | `modbus_manifest.yaml` | register map, if a device has a `driver:`; each tag in it is a point |
 

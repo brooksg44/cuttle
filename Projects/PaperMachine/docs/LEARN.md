@@ -2,7 +2,7 @@
 
 Nine lessons, two to five minutes each. In every one you make a prediction, run it, and compare.
 
-Start the machine and the controller as in the [README](../README.md), and open <http://127.0.0.1:8082>. Then run each
+Start the machine and the controller as in the [README](../README.md), and open <http://127.0.0.1:8082/hmi/>. Then run each
 lesson from the project folder:
 
 ```sh
@@ -10,7 +10,7 @@ node tools/lesson.js decoupler
 ```
 
 It resets every setting, jumps the machine to the design line-up, does the experiment and prints the measurements. Watch
-the dashboard meanwhile. You can also do everything by hand from there or the panel. The numbers below came from
+the operator screen meanwhile. You can also do everything by hand from there or the panel. The numbers below came from
 running these commands against the bench machine; your run should land close to them.
 (They were taken with the Nautilus original of this project. The migrated control has been checked against it; see the README.)
 
@@ -28,7 +28,7 @@ more fiber carries more water into the same dryers, so a heavier sheet comes out
 average, and says nothing more for 20 s. In the 3D scene, GAUGE is what it posted and SHEET is the paper right now.
 
 **4. Dead time decides the tuning.** The sheet takes 1.9 s from the last dryer to the gauge, and 10.7 s from the headbox. Add
-one whole pass, and the loops really face **21.9 s** for moisture and **30.7 s** for weight.
+one whole pass, and the loops really face **21.9 s** for moisture and **30.7 s** for weight. The operator screen shows both.
 
 ## Lesson 1: two valves, two qualities
 

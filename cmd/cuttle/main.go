@@ -392,6 +392,9 @@ func runCmd(fsys fs.FS, args []string) error {
 		where = "device " + self.Name
 	}
 	fmt.Printf("cuttle · %s · %s · http://%s · Ctrl+C to stop\n", p.Manifest.Name, where, hl.Addr())
+	if p.Manifest.Server.HMI != "" {
+		fmt.Printf("operator screen: http://%s/hmi/\n", hl.Addr())
+	}
 	var io sync.WaitGroup
 	for _, f := range fields {
 		io.Add(1)

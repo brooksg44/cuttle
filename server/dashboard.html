@@ -13,17 +13,17 @@ main{padding:16px 20px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)
 @media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
 section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;min-width:0}
 #net{overflow:auto}aside{display:grid;gap:16px;align-content:start;min-width:0}
-table{width:100%;border-collapse:collapse}td{padding:4px 0;border-top:1px solid var(--line);vertical-align:middle}td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse}td{padding:4px 0;border-top:1px solid var(--line);vertical-align:middle}td:first-child{overflow-wrap:anywhere}td:last-child{padding-left:8px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 small{color:var(--dim);display:block}input{width:96px;font:inherit;text-align:right;padding:2px 6px}
 button{font:inherit;padding:5px 12px;margin:0 6px 6px 0;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);cursor:pointer}button:hover{border-color:var(--data)}
 #trace{font:12px/1.5 ui-monospace,monospace;height:260px;overflow:auto;white-space:pre}
-#msg{color:var(--bad)}.on{color:var(--ok)}.off{color:var(--ev)}.stale td:last-child{opacity:.5;text-decoration:line-through}
+a{color:var(--data)}#msg{color:var(--bad)}.on{color:var(--ok)}.off{color:var(--ev)}.stale td:last-child{opacity:.5;text-decoration:line-through}
 svg text{fill:var(--ink);font:11px ui-monospace,monospace}svg .n{font:600 12px system-ui}svg .d{fill:var(--dim)}svg .st{fill:var(--ok);font-weight:600}svg .v{fill:var(--data)}
 svg .b{fill:var(--panel);stroke:var(--dim)}svg .b.hot{stroke:var(--ev);stroke-width:2.5}svg .dev{fill:none;stroke:var(--line);stroke-dasharray:5 4}
 svg path{fill:none;stroke-width:1.4}svg .e{stroke:var(--ev)}svg .dt{stroke:var(--data);opacity:.7}svg .hit{stroke:transparent;stroke-width:9}svg .pin{pointer-events:none}
 #find{width:100%;text-align:left;margin-bottom:6px}
 </style>
-<header><h1 id="title">cuttle</h1><span id="up"></span><span id="links"></span><span id="srcs"></span><span id="msg" role="status"></span></header>
+<header><h1 id="title">cuttle</h1><a id="hmi" href="/hmi/" hidden>Operator screen</a><span id="up"></span><span id="links"></span><span id="srcs"></span><span id="msg" role="status"></span></header>
 <div id="fault" role="alert"></div>
 <main>
 <section><h2>Application network: <span style="color:var(--ev)">events</span>, <span style="color:var(--data)">data</span></h2><div id="net"></div></section>
@@ -60,7 +60,7 @@ function show(s){
     if(i){if(document.activeElement!==i)i.value=typeof p.value==='number'?+p.value.toFixed(4):p.value}else if(t)t.textContent=fmt(p.value);else{c.textContent=fmt(p.value)+' '+(p.unit||'');c.className=p.value===true?'on':''}}
   const t=$('trace'),end=t.scrollTop+t.clientHeight>=t.scrollHeight-8;t.textContent=(s.trace||[]).map(x=>(x.ms/1000).toFixed(3).padStart(9)+'  '+x.event).join('\n');if(end)t.scrollTop=t.scrollHeight;
 }
-(async()=>{const n=await(await fetch('/api/network')).json();document.title=$('title').textContent=n.name||n.app;CuttleDiagram.network($('net'),n);
+(async()=>{const n=await(await fetch('/api/network')).json();document.title=$('title').textContent=n.name||n.app;$('hmi').hidden=!n.hmi;CuttleDiagram.network($('net'),n);
   if(!(n.send||[]).length)$('cmds').remove();for(const e of n.send||[]){const b=document.createElement('button');b.textContent=e;b.onclick=()=>post('/api/event',e);$('btns').append(b)}
   const s=new EventSource('/api/stream');s.onmessage=e=>{$('msg').textContent==='Disconnected'&&($('msg').textContent='');show(JSON.parse(e.data))};s.onerror=()=>$('msg').textContent='Disconnected'})();
 </script>
