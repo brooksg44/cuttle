@@ -1,0 +1,47 @@
+# What the move to events adds: things that must happen at once, in the event that caused them. No advance: means no
+# time passes, not even one 20 ms tick.
+tests:
+  - name: an E-stop drops the outputs in the same instant
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true }
+        send: [buttons.LINEUP]
+      - advance: 3s
+        expect: { M401_DriveRunCmd: true, P101_StockPumpCmd: true, XV301_SteamOpenCmd: true }
+      - given: { PB_EStop_NC: false }
+        expect: { prot.Trip: true, prot.FirstOut: 1, seq.Step: 0, M401_DriveRunCmd: false, P101_StockPumpCmd: false, XV301_SteamOpenCmd: false }
+      # RESET is refused while it is still pressed, with no moment in between when it is not
+      - given: { PB_Reset: true }
+        expect: { prot.Trip: true, prot.FirstOut: 1, M401_DriveRunCmd: false }
+
+  - name: the dashboard's events do what the panel's buttons do
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true }
+        send: [buttons.START]
+        expect: { seq.Step: 1, M401_DriveRunCmd: true }
+      - send: [buttons.STOP]
+        expect: { seq.Step: 0, M401_DriveRunCmd: false }
+
+  - name: the training break is a 0.3 s pulse, and a second press inside it changes nothing
+    steps:
+      - send: [buttons.BREAK]
+        expect: { Sim_BreakCmd: true }
+      - advance: 200ms
+        send: [buttons.BREAK]
+        expect: { Sim_BreakCmd: true }
+      - advance: 150ms
+        expect: { Sim_BreakCmd: false }
+
+  - name: a first reading off its setpoint does not kick the valve either
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true,
+                 ZT403_ThreadPct: 100.0, ST401_Speed: 1000.0, PT300_Header: 550.0, PT301_Dryer: 306.0, SimSpeedSP: 1, ProdAuto: false }
+        send: [buttons.LINEUP]
+      - advance: 5s
+      - given: { QT401_ScanCount: 1, QT401_BasisWeight: 70.0, QT401_Moisture: 5.5 }
+        advance: 1s
+        expect: { qcs.StockCmd: { near: 55.0, tol: 0.001 } }    # not 0.32 x 10 = 3.2 % at once
+
+  - name: a setpoint outside its range is brought back, whoever wrote it
+    steps:
+      - given: { WeightSP: 200.0, MoistSP: 1.0 }
+        expect: { WeightSP: 130.0, MoistSP: 3.5 }

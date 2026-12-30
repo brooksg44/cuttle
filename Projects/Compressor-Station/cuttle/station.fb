@@ -1,0 +1,371 @@
+(* The station: buttons, sequence, ESD, lead/lag, scrubber and cooler, panel. *)
+
+// Turns presses of the panel's buttons into events
+FUNCTION_BLOCK Buttons
+EVENT_INPUT IND WITH Panel; END_EVENT
+EVENT_OUTPUT START; RESET; SP_UP; SP_DOWN; END_EVENT
+VAR_INPUT Panel : PanelIn; END_VAR
+VAR
+  startPB, resetPB, upPB, downPB : R_TRIG;
+  isStart, isReset, isUp, isDown : BOOL;
+END_VAR
+EC_STATES
+  IDLE;
+  EDGES : Edges;
+  STARTED : TookStart -> START;
+  RESETTING : TookReset -> RESET;
+  UP : TookUp -> SP_UP;
+  DOWN : TookDown -> SP_DOWN;
+END_STATES
+EC_TRANSITIONS
+  IDLE TO EDGES := IND;
+  EDGES TO STARTED := [isStart];
+  EDGES TO RESETTING := [isReset];
+  EDGES TO UP := [isUp];
+  EDGES TO DOWN := [isDown];
+  EDGES TO IDLE := 1;
+  STARTED TO IDLE := 1;
+  RESETTING TO IDLE := 1;
+  UP TO IDLE := 1;
+  DOWN TO IDLE := 1;
+END_TRANSITIONS
+ALGORITHM Edges IN ST:
+  startPB(CLK := Panel.PB_StationStart);  isStart := startPB.Q;
+  resetPB(CLK := Panel.PB_Reset);         isReset := resetPB.Q;
+  upPB(CLK := Panel.PB_SetpointUp);       isUp := upPB.Q;
+  downPB(CLK := Panel.PB_SetpointDown);   isDown := downPB.Q;
+END_ALGORITHM
+ALGORITHM TookStart IN ST: isStart := FALSE; END_ALGORITHM
+ALGORITHM TookReset IN ST: isReset := FALSE; END_ALGORITHM
+ALGORITHM TookUp IN ST: isUp := FALSE; END_ALGORITHM
+ALGORITHM TookDown IN ST: isDown := FALSE; END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* The station sequence. Gas_Pipeline_Control_Processes.md section 2.2.
+
+   DOWN          SV-101 and DV-102 closed, gas flows through the bypass BV-103
+   PRESSURIZING  SV-101 opens and fills the yard from the upstream line; TIMEOUT gives up
+   READY         the yard is pressurized: units may start. DV-102 opens once the discharge header is equalized
+   ONLINE        a unit is loaded: the bypass closes and the station compresses
+   STOPPING      the units stop; then SV-101 and DV-102 close (the yard stays pressurized)
+   ESD           StationProtection latched an ESD: everything closes and the yard blows down
+
+   It only asks (Want..). StationProtection decides. *)
+FUNCTION_BLOCK Station
+EVENT_INPUT
+  REQ WITH Panel, Yard, SP, ESD, Loaded1, Loaded2, Done1, Done2;
+  START WITH Panel, Yard, SP, ESD, Loaded1, Loaded2, Done1, Done2;
+  TIMEOUT;
+END_EVENT
+EVENT_OUTPUT
+  CHG WITH State, Ready, Online, MayRun, WantSV, WantDV, WantBypassShut, StartFail;
+  FILLING;   // pressurizing began
+  FILLED;    // and is over, however it went
+END_EVENT
+VAR_INPUT
+  Panel : PanelIn; Yard : YardIn; SP : StationSP;
+  ESD, Loaded1, Loaded2 : BOOL;
+  Done1, Done2 : BOOL := TRUE;   // the unit is stopped or shut down
+END_VAR
+VAR_OUTPUT
+  State : INT;                   // 0 down, 1 pressurizing, 2 ready, 3 online, 4 stopping, 9 ESD
+  Ready, Online : BOOL;
+  MayRun : BOOL;                 // FALSE stops every unit
+  WantSV, WantDV, WantBypassShut, StartFail : BOOL;
+END_VAR
+EC_STATES
+  DOWN : ToDown -> CHG, -> FILLED;
+  PRESSURIZING : ToPressurizing -> CHG, -> FILLING;
+  READY : ToReady -> CHG, -> FILLED;
+  ONLINE : ToOnline -> CHG;
+  STOPPING : ToStopping -> CHG, -> FILLED;
+  ESD_SHUT : ToEsd -> CHG, -> FILLED;
+  GAVE_UP : Failed;
+END_STATES
+EC_TRANSITIONS
+  DOWN TO ESD_SHUT := [ESD];
+  DOWN TO PRESSURIZING := START [Panel.PB_StationStop_NC];
+  PRESSURIZING TO ESD_SHUT := [ESD];
+  PRESSURIZING TO STOPPING := [NOT Panel.PB_StationStop_NC];
+  PRESSURIZING TO READY := [Yard.ZSO101_SV AND ABS(Yard.PT101_Suction - Yard.PT100_Upstream) < SP.PressurizedDP];
+  PRESSURIZING TO GAVE_UP := TIMEOUT;
+  GAVE_UP TO DOWN := 1;
+  READY TO ESD_SHUT := [ESD];
+  READY TO STOPPING := [NOT Panel.PB_StationStop_NC];
+  READY TO ONLINE := [Loaded1 OR Loaded2];
+  ONLINE TO ESD_SHUT := [ESD];
+  ONLINE TO STOPPING := [NOT Panel.PB_StationStop_NC];
+  ONLINE TO READY := [NOT (Loaded1 OR Loaded2)];
+  STOPPING TO ESD_SHUT := [ESD];
+  STOPPING TO DOWN := [Done1 AND Done2];
+  ESD_SHUT TO DOWN := [NOT ESD];
+END_TRANSITIONS
+ALGORITHM ToDown IN ST:
+  State := 0; Ready := FALSE; Online := FALSE; MayRun := FALSE;
+  WantSV := FALSE; WantDV := FALSE; WantBypassShut := FALSE;
+END_ALGORITHM
+ALGORITHM ToPressurizing IN ST:
+  State := 1; Ready := FALSE; Online := FALSE; MayRun := TRUE; StartFail := FALSE;
+  WantSV := TRUE; WantDV := FALSE; WantBypassShut := FALSE;
+END_ALGORITHM
+ALGORITHM ToReady IN ST:
+  State := 2; Ready := TRUE; Online := FALSE; MayRun := TRUE;
+  WantSV := TRUE; WantDV := TRUE; WantBypassShut := FALSE;
+END_ALGORITHM
+ALGORITHM ToOnline IN ST:
+  State := 3; Ready := TRUE; Online := TRUE; MayRun := TRUE;
+  WantSV := TRUE; WantDV := TRUE; WantBypassShut := TRUE;
+END_ALGORITHM
+ALGORITHM ToStopping IN ST:
+  State := 4; Ready := FALSE; Online := FALSE; MayRun := FALSE;
+  WantSV := TRUE; WantDV := TRUE; WantBypassShut := FALSE;
+END_ALGORITHM
+ALGORITHM ToEsd IN ST:
+  (* MayRun: it's the ESD trip that stops the units, not a stop request *)
+  State := 9; Ready := FALSE; Online := FALSE; MayRun := TRUE;
+  WantSV := FALSE; WantDV := FALSE; WantBypassShut := FALSE;
+END_ALGORITHM
+ALGORITHM Failed IN ST: StartFail := TRUE; END_ALGORITHM
+  (* @layout
+    DOWN 30,227
+    PRESSURIZING 470,140
+    READY 910,60
+    ONLINE 1350,234
+    STOPPING 910,234
+    ESD_SHUT 470,314
+    GAVE_UP 910,450
+  *)
+END_FUNCTION_BLOCK
+
+(* Station ESD, the conditions that shut the units down, and the station valves.
+   Gas_Pipeline_Control_Processes.md sections 2.3, 2.6 and 10.
+
+   Station ESD (49 CFR 192.167): ESD-1 on the panel, ESD-2 at the yard gate, gas detected, fire detected, or
+   discharge pressure high-high. It closes SV-101 and DV-102, opens the bypass and BDV-104 (the yard blows down),
+   and shuts every unit down. It latches, records its first-out, and RESET releases it only once every cause has
+   cleared.
+
+   The outputs are de-energize-to-trip: SV and DV fail closed, BV and BDV fail open. If this controller stops, or
+   OIP stops hearing from it, the station goes to the ESD state on its own.
+
+   REQ comes every 50 ms and on every change of an input, so an ESD doesn't wait for a scan. *)
+FUNCTION_BLOCK StationProtection
+EVENT_INPUT
+  REQ WITH Panel, Yard, SP, WantSV, WantDV, WantBypassShut;
+  RESET WITH Panel, Yard, SP, WantSV, WantDV, WantBypassShut;
+END_EVENT
+EVENT_OUTPUT CNF WITH ESD, FirstOut, Trips, Cmd, ScrubberHighAlm, DischargeHighAlm, DischTempAlm; END_EVENT
+VAR_INPUT
+  Panel : PanelIn; Yard : YardIn; SP : StationSP;
+  WantSV, WantDV, WantBypassShut : BOOL;
+END_VAR
+VAR_OUTPUT
+  ESD : BOOL;
+  FirstOut : INT;      // 1 ESD-1 panel, 2 ESD-2 gate, 3 gas, 4 fire, 5 PSHH discharge
+  Trips : StationTrips;
+  Cmd : StationCmd;
+  ScrubberHighAlm, DischargeHighAlm, DischTempAlm : BOOL;
+END_VAR
+VAR CONSTANT
+  FO_NONE : INT := 0;
+  FO_ESD1 : INT := 1;
+  FO_ESD2 : INT := 2;
+  FO_GAS : INT := 3;
+  FO_FIRE : INT := 4;
+  FO_PSHH : INT := 5;
+END_VAR
+VAR
+  gasTmr, lshhTmr, pshTmr, tshTmr : TON;
+  demand, equalized : BOOL;
+END_VAR
+EC_STATES
+  WAIT;
+  CHECK : Detect, Latch, Permit -> CNF;
+  ACK : Detect, Latch, Release, Permit -> CNF;
+END_STATES
+EC_TRANSITIONS
+  WAIT TO CHECK := REQ;
+  WAIT TO ACK := RESET;
+  CHECK TO WAIT := 1;
+  ACK TO WAIT := 1;
+END_TRANSITIONS
+ALGORITHM Detect IN ST:
+  (* GD-201 must hold 2 s, so one spurious reading doesn't blow the station down *)
+  gasTmr(IN := Panel.GD201_Gas, PT := T#2S);
+  (* the E-stops are normally closed, so a press reads FALSE *)
+  demand := NOT Panel.ESD1_PB_NC OR NOT Panel.ESD2_PB_NC OR gasTmr.Q OR Panel.FD202_Fire
+            OR (Yard.PT102_Discharge >= SP.DischargeHHSP);
+
+  (* conditions that shut the units down: liquid about to reach the compressors; PSH, which takes the units off
+     before PSHH ESDs the station; gas hot enough to damage the pipeline coating *)
+  lshhTmr(IN := Yard.LSHH110, PT := T#1S);
+  pshTmr(IN := Yard.PT102_Discharge >= SP.DischargeHiSP, PT := T#2S);
+  tshTmr(IN := Yard.TT105_Discharge >= SP.DischTempTripSP, PT := T#5S);
+  Trips.ScrubberHH := lshhTmr.Q;
+  Trips.DischargeHigh := pshTmr.Q;
+  Trips.DischTempHigh := tshTmr.Q;
+
+  ScrubberHighAlm := Yard.LT110_Scrubber >= SP.ScrubberHighSP;
+  DischargeHighAlm := Yard.PT102_Discharge >= SP.DischargeHiAlmSP;
+  DischTempAlm := Yard.TT105_Discharge >= SP.DischTempAlarmSP;
+END_ALGORITHM
+ALGORITHM Latch IN ST:
+  (* the first cause to arrive writes its code; the rest find it taken *)
+  IF FirstOut = FO_NONE THEN
+    IF NOT Panel.ESD1_PB_NC THEN FirstOut := FO_ESD1;
+    ELSIF NOT Panel.ESD2_PB_NC THEN FirstOut := FO_ESD2;
+    ELSIF gasTmr.Q THEN FirstOut := FO_GAS;
+    ELSIF Panel.FD202_Fire THEN FirstOut := FO_FIRE;
+    ELSIF Yard.PT102_Discharge >= SP.DischargeHHSP THEN FirstOut := FO_PSHH;
+    END_IF;
+  END_IF;
+  IF demand THEN ESD := TRUE; END_IF;
+  Trips.ESD := ESD;
+END_ALGORITHM
+ALGORITHM Release IN ST:
+  IF NOT demand THEN
+    ESD := FALSE;
+    FirstOut := FO_NONE;
+  END_IF;
+  Trips.ESD := ESD;
+END_ALGORITHM
+ALGORITHM Permit IN ST:
+  Cmd.SV101_OpenCmd := WantSV AND NOT ESD;
+  (* the line must not rush back into an empty header: open only once the header is within DVEqualizeSP below the
+     line, then hold. A header above the line (blocked in after a stop) just flows out *)
+  equalized := Yard.PT103_Mainline - Yard.PT102_Discharge < SP.DVEqualizeSP;
+  Cmd.DV102_OpenCmd := WantDV AND NOT ESD AND (equalized OR Cmd.DV102_OpenCmd);
+  Cmd.BV103_CloseCmd := WantBypassShut AND NOT ESD;
+  Cmd.BDV104_CloseCmd := NOT ESD;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* Lead/lag. SS_AutoSequence in AUTO; SS_LeadUnit2 picks the lead. Section 2.6.
+     - station ready with no unit running: start the lead (or the lag, if the lead is shut down)
+     - lead at full load and discharge still LagStartBelowSP under setpoint for 20 s: start the lag
+     - both loaded and the load below LagStopLoadSP for 30 s (both recycling): stop the lag
+   In MAN the unit START and STOP buttons are the only way to start or stop a unit. *)
+FUNCTION_BLOCK LeadLag
+EVENT_INPUT REQ WITH Panel, Yard, SP, Ready, Online, MayRun, Load, Loaded1, Loaded2, Done1, Done2, Available1, Available2; END_EVENT
+EVENT_OUTPUT CNF WITH Start1, Stop1, Start2, Stop2; END_EVENT
+VAR_INPUT
+  Panel : PanelIn; Yard : YardIn; SP : LeadLagSP;
+  Ready, Online, MayRun : BOOL;
+  Load : REAL;   // %
+  Loaded1, Loaded2, Done1, Done2, Available1, Available2 : BOOL;
+END_VAR
+VAR_OUTPUT Start1, Start2 : BOOL; Stop1, Stop2 : BOOL := TRUE; END_VAR
+VAR
+  lagStart, lagStop : TON;
+  auto, leadAvail, lagAvail, leadLoaded, idle, startLead, startLag : BOOL;
+END_VAR
+EC_STATES WAIT; DECIDE : Decide -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO DECIDE := REQ; DECIDE TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Decide IN ST:
+  auto := Panel.SS_AutoSequence;
+  IF Panel.SS_LeadUnit2 THEN
+    leadAvail := Available2; lagAvail := Available1; leadLoaded := Loaded2;
+  ELSE
+    leadAvail := Available1; lagAvail := Available2; leadLoaded := Loaded1;
+  END_IF;
+  idle := Done1 AND Done2;
+  lagStart(IN := auto AND Online AND leadLoaded AND lagAvail AND (Load >= SP.LagStartLoadSP)
+                 AND (Yard.PT102_Discharge < SP.DischargeSP - SP.LagStartBelowSP), PT := T#20S);
+  lagStop(IN := auto AND Loaded1 AND Loaded2 AND (Load <= SP.LagStopLoadSP), PT := T#30S);
+  startLead := auto AND Ready AND idle AND leadAvail;
+  startLag := auto AND Ready AND ((idle AND NOT leadAvail AND lagAvail) OR lagStart.Q);
+  Start1 := SEL(Panel.SS_LeadUnit2, startLead, startLag);
+  Start2 := SEL(Panel.SS_LeadUnit2, startLag, startLead);
+  Stop1 := NOT MayRun OR (lagStop.Q AND Panel.SS_LeadUnit2);
+  Stop2 := NOT MayRun OR (lagStop.Q AND NOT Panel.SS_LeadUnit2);
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// Snap-acting scrubber dump, and two aftercooler fans staged on temperature, each with a dead band
+FUNCTION_BLOCK Auxiliaries
+EVENT_INPUT REQ WITH Yard, SP; END_EVENT
+EVENT_OUTPUT CNF WITH Cmd; END_EVENT
+VAR_INPUT Yard : YardIn; SP : StationSP; END_VAR
+VAR_OUTPUT Cmd : AuxCmd; END_VAR
+EC_STATES WAIT; RUN : Switch -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Switch IN ST:
+  Cmd.LV110_DumpCmd := (Yard.LT110_Scrubber >= SP.DumpOpenSP OR Cmd.LV110_DumpCmd) AND NOT (Yard.LT110_Scrubber <= SP.DumpCloseSP);
+  Cmd.E301_Fan1Cmd := (Yard.TT105_Discharge >= SP.Fan1OnSP OR Cmd.E301_Fan1Cmd) AND NOT (Yard.TT105_Discharge <= SP.Fan1OffSP);
+  Cmd.E301_Fan2Cmd := (Yard.TT105_Discharge >= SP.Fan2OnSP OR Cmd.E301_Fan2Cmd) AND NOT (Yard.TT105_Discharge <= SP.Fan2OffSP);
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// SP +10 / SP -10 move the discharge setpoint, the same point gas control writes from the dashboard
+FUNCTION_BLOCK SetpointStep
+EVENT_INPUT UP WITH SP, STEP, LOW, HIGH; DOWN WITH SP, STEP, LOW, HIGH; END_EVENT
+EVENT_OUTPUT CHG WITH OUT; END_EVENT
+VAR_INPUT
+  SP : LoadSP;
+  STEP : REAL := 10.0;     // psi per press
+  LOW : REAL := 700.0;     // psig
+  HIGH : REAL := 940.0;    // psig, kept below the PSH-102 shutdown
+END_VAR
+VAR_OUTPUT OUT : REAL; END_VAR
+EC_STATES WAIT; RAISE_SP : Raise -> CHG; LOWER_SP : Lower -> CHG; END_STATES
+EC_TRANSITIONS
+  WAIT TO RAISE_SP := UP;
+  WAIT TO LOWER_SP := DOWN;
+  RAISE_SP TO WAIT := 1;
+  LOWER_SP TO WAIT := 1;
+END_TRANSITIONS
+ALGORITHM Raise IN ST: OUT := MIN(SP.DischargeSP + STEP, HIGH); END_ALGORITHM
+ALGORITHM Lower IN ST: OUT := MAX(SP.DischargeSP - STEP, LOW); END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// The panel's readouts, lamps and stack light. An OIP lamp or display can only show a PLC output
+FUNCTION_BLOCK PanelDisplay
+EVENT_INPUT
+  REQ WITH Panel, Yard, SP, State, Online, StartFail, ESD, ScrubberHighAlm, DischargeHighAlm, DischTempAlm,
+    SuctionOverride, Alarm1, Alarm2, Trip1, Trip2;
+END_EVENT
+EVENT_OUTPUT CNF WITH Out, AnyAlarm, AnyShutdown; END_EVENT
+VAR_INPUT
+  Panel : PanelIn; Yard : YardIn; SP : LoadSP;
+  State : INT;
+  Online, StartFail, ESD, ScrubberHighAlm, DischargeHighAlm, DischTempAlm, SuctionOverride : BOOL;
+  Alarm1, Alarm2, Trip1, Trip2 : BOOL;
+END_VAR
+VAR_OUTPUT Out : PanelOut; AnyAlarm, AnyShutdown : BOOL; END_VAR
+VAR CONSTANT
+  GREEN : INT := 1;
+  AMBER : INT := 2;
+  RED : INT := 4;
+END_VAR
+EC_STATES WAIT; SHOW : Show -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO SHOW := REQ; SHOW TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Show IN ST:
+  AnyAlarm := ScrubberHighAlm OR DischargeHighAlm OR DischTempAlm OR Alarm1 OR Alarm2 OR Yard.ZSO105_PSV OR StartFail
+              OR Panel.GD201_Gas;
+  AnyShutdown := ESD OR Trip1 OR Trip2;
+
+  Out.L_StationOnline := Online;
+  Out.L_ESD := ESD;
+  Out.L_GasDetected := Panel.GD201_Gas;   (* before the 2 s confirmation too *)
+  Out.L_FireDetected := Panel.FD202_Fire;
+  Out.L_ScrubberHigh := ScrubberHighAlm OR Yard.LSHH110;
+  Out.L_BypassOpen := Yard.ZSO103_BV;
+  Out.L_PSVLifting := Yard.ZSO105_PSV;
+  Out.L_HighDischarge := DischargeHighAlm;
+  Out.L_SuctionOverride := SuctionOverride;   (* so discharge may sit below setpoint *)
+
+  Out.D_Suction := REAL_TO_INT(Yard.PT101_Suction);
+  Out.D_Discharge := REAL_TO_INT(Yard.PT102_Discharge);
+  Out.D_Mainline := REAL_TO_INT(Yard.PT103_Mainline);
+  Out.D_Flow := REAL_TO_INT(Yard.FT104_Station);
+  Out.D_DischTemp := REAL_TO_INT(Yard.TT105_Discharge);
+  Out.D_Setpoint := REAL_TO_INT(SP.DischargeSP);
+  Out.D_Scrubber := REAL_TO_INT(Yard.LT110_Scrubber);
+  Out.D_StationState := State;
+
+  Out.StackLight := 0;
+  IF Online THEN Out.StackLight := Out.StackLight + GREEN; END_IF;
+  IF AnyAlarm THEN Out.StackLight := Out.StackLight + AMBER; END_IF;
+  IF AnyShutdown THEN Out.StackLight := Out.StackLight + RED; END_IF;
+END_ALGORITHM
+END_FUNCTION_BLOCK

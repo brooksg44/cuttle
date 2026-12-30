@@ -1,0 +1,14 @@
+{
+  "version": 7,
+  "name": "Paper Machine (Nautilus)",
+  "packages": [
+    "parts/user.paper-machine",
+    "parts/oip.shape",
+    "parts/oip.push-button",
+    "parts/oip.stack-light",
+    "parts/user.pilot-light",
+    "parts/user.process-display",
+    "parts/user.step-display"
+  ],
+  "scene": "scene.json"
+}

@@ -1,0 +1,25 @@
+# Paper machine PM-1: basis weight and moisture control through a scanning gauge. The machine is simulated in Open
+# Industry Project (../oip) and controlled over Modbus TCP.
+#
+#   cuttle check .   compile and cross-check everything
+#   cuttle test .    the acceptance tests, in virtual time
+#   cuttle run .     control the machine in OIP, or tools/oip_server.js; dashboard on http://127.0.0.1:8082
+#
+#   app.fb        the application: what is connected to what
+#   machine.fb    start, thread, make paper, recover from a sheet break; trips with first-out; alarms
+#   quality.fb    WIC-401 weight, MIC-401 moisture, the decoupler, PIC-301 steam, SIC-401 production
+#   operator.fb   buttons, manual stations, training controls, off-spec total, panel
+#   types.st      the structures that travel between them
+name: paper-machine
+server:
+  addr: "127.0.0.1:8082"
+  events: [buttons.START, buttons.STOP, buttons.THREAD, buttons.RESET, buttons.BREAK, buttons.LINEUP]
+devices:
+  - name: MACHINE
+    point-files: [tags/io.yaml, tags/machine.yaml]
+    driver:
+      type: modbus
+      manifest: modbus_manifest.yaml
+      # The simulated machine can run 20 times faster than real time, and then every 50 ms of lag is a second to the
+      # process, so poll as fast as the loops run.
+      scan-rate: 20ms

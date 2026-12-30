@@ -1,0 +1,772 @@
+{
+ "version": 4,
+ "units": "metric",
+ "plcs": [
+  {
+   "name": "PLC1",
+   "runsOn": "plc",
+   "protocol": "serve",
+   "connect": true
+  }
+ ],
+ "parts": [
+  {
+   "id": "machine",
+   "name": "Paper machine PM-1",
+   "type": "part",
+   "packageId": "user.paper-machine",
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "rotationY": 0,
+   "params": {
+    "driveCmd": "%QX0.0",
+    "pumpCmd": "%QX0.1",
+    "steamCmd": "%QX0.2",
+    "threadCmd": "%QX0.3",
+    "breakCmd": "%QX0.4",
+    "lineUpCmd": "%QX0.5",
+    "stockValve": "%QW0",
+    "steamValve": "%QW1",
+    "speedRef": "%QW2",
+    "scanPeriod": "%QW3",
+    "timeScale": "%QW4",
+    "noisePct": "%QW5",
+    "dConsistency": "%QW6",
+    "dDryness": "%QW7",
+    "dHeader": "%QW8",
+    "dHood": "%QW9",
+    "driveRunning": "%IX0.0",
+    "pumpRunning": "%IX0.1",
+    "steamOpen": "%IX0.2",
+    "sheetAtReel": "%IX0.3",
+    "threaded": "%IX0.4",
+    "scanCount": "%IW0",
+    "bwPosted": "%IW1",
+    "moistPosted": "%IW2",
+    "pt301": "%IW3",
+    "ptHeader": "%IW4",
+    "speed": "%IW5",
+    "stockPos": "%IW6",
+    "steamPos": "%IW7",
+    "threadPct": "%IW8",
+    "steamFlow": "%IW9",
+    "shell1": "%IW10",
+    "shell2": "%IW11",
+    "shell3": "%IW12",
+    "headPos": "%IW13",
+    "trueBw": "%IW20",
+    "trueMoist": "%IW21",
+    "trueDry": "%IW22"
+   }
+  },
+  {
+   "id": "panel",
+   "name": "Machine control panel",
+   "type": "part",
+   "packageId": "oip.shape",
+   "position": [
+    -6.0,
+    0,
+    5.2
+   ],
+   "rotationY": 0,
+   "params": {
+    "shape": "box",
+    "length": 1.75,
+    "width": 0.15,
+    "height": 1.9,
+    "sides": 20,
+    "color": "#4f5b66",
+    "solid": true
+   }
+  },
+  {
+   "id": "d_d_weightsp",
+   "name": "panel display: basis weight setpoint",
+   "type": "part",
+   "packageId": "user.process-display",
+   "position": [
+    -6.7,
+    1.72,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "WEIGHT SP",
+    "decimals": 1,
+    "scale": 0.1,
+    "tag": "%QW20"
+   }
+  },
+  {
+   "id": "d_d_weight",
+   "name": "panel display: posted basis weight",
+   "type": "part",
+   "packageId": "user.process-display",
+   "position": [
+    -6.545,
+    1.72,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "WEIGHT GAUGE",
+    "decimals": 1,
+    "scale": 0.1,
+    "tag": "%QW21"
+   }
+  },
+  {
+   "id": "d_d_moistsp",
+   "name": "panel display: moisture setpoint",
+   "type": "part",
+   "packageId": "user.process-display",
+   "position": [
+    -6.39,
+    1.72,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "MOIST SP %",
+    "decimals": 2,
+    "scale": 0.01,
+    "tag": "%QW22"
+   }
+  },
+  {
+   "id": "d_d_moist",
+   "name": "panel display: posted moisture",
+   "type": "part",
+   "packageId": "user.process-display",
+   "position": [
+    -6.235,
+    1.72,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "MOIST GAUGE",
+    "decimals": 2,
+    "scale": 0.01,
+    "tag": "%QW23"
+   }
+  },
+  {
+   "id": "d_d_offspec",
+   "name": "panel display: off-specification paper since the last reset",
+   "type": "part",
+   "packageId": "user.process-display",
+   "position": [
+    -6.08,
+    1.72,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "OFF SPEC t",
+    "decimals": 2,
+    "scale": 0.01,
+    "tag": "%QW24"
+   }
+  },
+  {
+   "id": "d_d_stock",
+   "name": "panel display: thick stock valve demand",
+   "type": "part",
+   "packageId": "user.process-display",
+   "position": [
+    -6.7,
+    1.58,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "STOCK %",
+    "decimals": 1,
+    "scale": 0.1,
+    "tag": "%QW25"
+   }
+  },
+  {
+   "id": "d_d_presssp",
+   "name": "panel display: dryer pressure setpoint",
+   "type": "part",
+   "packageId": "user.process-display",
+   "position": [
+    -6.545,
+    1.58,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "DRYER SP kPa",
+    "decimals": 0,
+    "scale": 1.0,
+    "tag": "%QW26"
+   }
+  },
+  {
+   "id": "d_d_press",
+   "name": "panel display: dryer pressure",
+   "type": "part",
+   "packageId": "user.process-display",
+   "position": [
+    -6.39,
+    1.58,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "DRYER kPa",
+    "decimals": 0,
+    "scale": 1.0,
+    "tag": "%QW27"
+   }
+  },
+  {
+   "id": "d_d_speed",
+   "name": "panel display: machine speed",
+   "type": "part",
+   "packageId": "user.process-display",
+   "position": [
+    -6.235,
+    1.58,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "SPEED m/min",
+    "decimals": 0,
+    "scale": 1.0,
+    "tag": "%QW28"
+   }
+  },
+  {
+   "id": "d_d_production",
+   "name": "panel display: production rate",
+   "type": "part",
+   "packageId": "user.process-display",
+   "position": [
+    -6.08,
+    1.58,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "TONNES/H",
+    "decimals": 1,
+    "scale": 0.1,
+    "tag": "%QW29"
+   }
+  },
+  {
+   "id": "d_step",
+   "name": "panel display: sequence step name",
+   "type": "part",
+   "packageId": "user.step-display",
+   "position": [
+    -5.646,
+    1.74,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "states": "0=STOPPED;1=STARTING;2=THREADING;3=MAKING PAPER;4=SHEET BREAK",
+    "tag": "%QW30"
+   }
+  },
+  {
+   "id": "l_l_running",
+   "name": "lamp: machine making paper",
+   "type": "part",
+   "packageId": "user.pilot-light",
+   "position": [
+    -6.7,
+    1.42,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "RUNNING",
+    "color": "green",
+    "tag": "%QX4.0"
+   }
+  },
+  {
+   "id": "l_l_break",
+   "name": "lamp: sheet break",
+   "type": "part",
+   "packageId": "user.pilot-light",
+   "position": [
+    -6.545,
+    1.42,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "BREAK",
+    "color": "red",
+    "tag": "%QX4.1"
+   }
+  },
+  {
+   "id": "l_l_qcsauto",
+   "name": "lamp: quality loops in automatic",
+   "type": "part",
+   "packageId": "user.pilot-light",
+   "position": [
+    -6.39,
+    1.42,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "LOOPS AUTO",
+    "color": "blue",
+    "tag": "%QX4.2"
+   }
+  },
+  {
+   "id": "l_l_decoupled",
+   "name": "lamp: decoupler in service",
+   "type": "part",
+   "packageId": "user.pilot-light",
+   "position": [
+    -6.235,
+    1.42,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "DECOUPLED",
+    "color": "blue",
+    "tag": "%QX4.3"
+   }
+  },
+  {
+   "id": "l_l_weightoff",
+   "name": "lamp: posted basis weight outside its tolerance",
+   "type": "part",
+   "packageId": "user.pilot-light",
+   "position": [
+    -6.08,
+    1.42,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "WT OFF SPEC",
+    "color": "yellow",
+    "tag": "%QX4.4"
+   }
+  },
+  {
+   "id": "l_l_moistoff",
+   "name": "lamp: posted moisture outside its tolerance",
+   "type": "part",
+   "packageId": "user.pilot-light",
+   "position": [
+    -5.925,
+    1.42,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "MO OFF SPEC",
+    "color": "yellow",
+    "tag": "%QX4.5"
+   }
+  },
+  {
+   "id": "l_l_steamlimit",
+   "name": "lamp: steam valve near fully open",
+   "type": "part",
+   "packageId": "user.pilot-light",
+   "position": [
+    -5.77,
+    1.42,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "STEAM LIMIT",
+    "color": "yellow",
+    "tag": "%QX4.6"
+   }
+  },
+  {
+   "id": "l_l_trip",
+   "name": "lamp: machine tripped, press RESET",
+   "type": "part",
+   "packageId": "user.pilot-light",
+   "position": [
+    -5.615,
+    1.42,
+    5.275
+   ],
+   "rotationY": 0,
+   "params": {
+    "text": "TRIP",
+    "color": "red",
+    "tag": "%QX4.7"
+   }
+  },
+  {
+   "id": "pb_start",
+   "name": "START pushbutton: start and thread the machine",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -6.7,
+    1.27,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "START",
+    "buttonColor": "#1f9d3a",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX4.0",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_stop",
+   "name": "STOP pushbutton (normally closed: FALSE while pressed)",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -6.545,
+    1.27,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "STOP",
+    "buttonColor": "#cc2222",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": true,
+    "lampSource": "press",
+    "tag": "%IX4.1",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_thread",
+   "name": "THREAD pushbutton: thread the web after a break",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -6.39,
+    1.27,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "THREAD",
+    "buttonColor": "#1f9d3a",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX4.2",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_reset",
+   "name": "RESET pushbutton: clear a trip and the off-spec total",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -6.235,
+    1.27,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "RESET",
+    "buttonColor": "#2255cc",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX4.3",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_auto",
+   "name": "quality loops AUTO/MAN pushbutton (each press changes over)",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -6.08,
+    1.27,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "AUTO/MAN",
+    "buttonColor": "#2255cc",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX4.4",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_decouple",
+   "name": "decoupler ON/OFF pushbutton (each press changes over)",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -5.925,
+    1.27,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "DECOUPLE",
+    "buttonColor": "#2255cc",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX4.5",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_wt_up",
+   "name": "basis weight setpoint +1 g/m2",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -6.7,
+    1.12,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "WT +1",
+    "buttonColor": "#e8e8e8",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX5.0",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_wt_dn",
+   "name": "basis weight setpoint -1 g/m2",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -6.545,
+    1.12,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "WT -1",
+    "buttonColor": "#e8e8e8",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX5.1",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_mo_up",
+   "name": "moisture setpoint +0.1 %",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -6.39,
+    1.12,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "MO +0.1",
+    "buttonColor": "#e8e8e8",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX5.2",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_mo_dn",
+   "name": "moisture setpoint -0.1 %",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -6.235,
+    1.12,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "MO -0.1",
+    "buttonColor": "#e8e8e8",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX5.3",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_lineup",
+   "name": "training: jump to the design line-up, making paper",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -6.08,
+    1.12,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "LINE-UP",
+    "buttonColor": "#e3b20f",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX5.4",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_break",
+   "name": "training: part the web",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -5.925,
+    1.12,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "BREAK WEB",
+    "buttonColor": "#e3b20f",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX5.5",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "pb_speed",
+   "name": "training: simulation speed, 1x then 5x then 10x",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -5.77,
+    1.12,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": false,
+    "text": "SIM SPEED",
+    "buttonColor": "#e3b20f",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX5.6",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "estop",
+   "name": "machine emergency stop (TRUE while released)",
+   "type": "part",
+   "packageId": "oip.push-button",
+   "position": [
+    -5.615,
+    1.27,
+    5.305
+   ],
+   "rotationY": 0,
+   "params": {
+    "emergencyStop": true,
+    "text": "E-STOP",
+    "buttonColor": "#b3140f",
+    "momentary": true,
+    "startPressed": false,
+    "startStruck": false,
+    "normallyClosed": false,
+    "lampSource": "press",
+    "tag": "%IX4.6",
+    "lampTag": ""
+   }
+  },
+  {
+   "id": "stack",
+   "name": "stack light (green making paper, amber alarm, red break or trip)",
+   "type": "part",
+   "packageId": "oip.stack-light",
+   "position": [
+    -5.25,
+    1.9,
+    5.2
+   ],
+   "rotationY": 0,
+   "params": {
+    "segments": 3,
+    "value": 0,
+    "tag": "%QW31"
+   }
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+# What the move to events adds: a shutdown happens in the event that caused it. No advance: means no time passes.
+tests:
+  - name: an E-stop reaches the valves in the same instant, not on the next scan
+    steps:
+      - given: { PT100_Upstream: 700.0, PT101_Suction: 695.0, ZSO101_SV: true, PB_StationStart: true }
+        advance: 300ms
+        expect: { station.State: 2, SV101_OpenCmd: true, BDV104_CloseCmd: true }
+      - given: { ESD2_PB_NC: false }
+        expect: { esd.FirstOut: 2, station.State: 9, SV101_OpenCmd: false, BDV104_CloseCmd: false, unit1.Trip: true, unit2.Trip: true }
+      # RESET is refused while the button is pressed, with no moment in between when it is not
+      - given: { PB_Reset: true }
+        expect: { esd.ESD: true, esd.FirstOut: 2, BDV104_CloseCmd: false, unit1.Trip: true }
+        events: { station.CHG: 0 }
+
+  - name: first-out keeps the first cause when a cause that is checked before it follows
+    steps:
+      - given: { FD202_Fire: true }
+        expect: { esd.FirstOut: 4 }
+      - given: { ESD1_PB_NC: false }
+        advance: 1s
+        expect: { esd.FirstOut: 4 }
+
+  - name: a trip shuts the fuel in the same instant and leaves the lube oil on
+    steps:
+      - given: { PT100_Upstream: 700.0, PT101_Suction: 695.0, PT102_Discharge: 690.0, PT103_Mainline: 690.0, ZSO101_SV: true, ZSO102_DV: true,
+                 U1_PT_LubeOil: 45.0, U1_ZSO_USV: true, U1_ZSC_Vent: true, U1_PT_Suction: 690.0, U1_ZSO_UDV: true, U1_SE_Speed: 25.0,
+                 PB_StationStart: true }
+        advance: 300ms
+      - given: { U1_PB_Start: true }
+        until: 60s
+        expect: { unit1.Step: 6, U1_FuelValveCmd: true, U1_IgnitorCmd: true }
+      - given: { U1_SE_Speed: 106.0 }
+        expect: { unit1.FirstOut: 5, U1_FuelValveCmd: false, U1_IgnitorCmd: false, U1_USV_OpenCmd: false, U1_Vent_CloseCmd: false, U1_LubePumpCmd: true }
+        states: { unit1.seq: SHUTDOWN }
+
+  - name: an unloaded unit's anti-surge valve is open on its own account, not only for capacity
+    steps:
+      - given: { CapRecycleBand: 0.0, U1_PT_Suction: 600.0, U1_PT_Discharge: 800.0, U1_FT_Flow: 300.0 }
+        advance: 300ms
+        expect: { load.CapacityRecycle: 0.0, unit1.uic.Pos: 100.0, U1_ASV_CloseDemand: 0.0 }

@@ -1,0 +1,56 @@
+# Setpoints and tuning. The controller's own state is in its blocks. Setpoints can be written from the screen, the dashboard or the HTTP API.
+# ---- grade ----
+- { name: WeightSP, role: setpoint, type: REAL, init: 80.0, unit: "g/m2", desc: "basis weight setpoint, as sold (fiber and water)" }
+- { name: MoistSP, role: setpoint, type: REAL, init: 5.5, unit: "%", desc: "moisture setpoint" }
+- { name: ProdSP, role: setpoint, type: REAL, init: 38.4, unit: "t/h", desc: "production setpoint" }
+- { name: WeightTol, role: setpoint, type: REAL, init: 0.8, unit: "g/m2", desc: "basis weight tolerance" }
+- { name: MoistTol, role: setpoint, type: REAL, init: 0.3, unit: "%", desc: "moisture tolerance" }
+# ---- modes ----
+- { name: QcsAuto, role: setpoint, type: BOOL, init: true, desc: "master switch: quality loops in automatic" }
+- { name: WIC_Auto, role: setpoint, type: BOOL, init: true, desc: "WIC-401 basis weight loop in automatic" }
+- { name: MIC_Auto, role: setpoint, type: BOOL, init: true, desc: "MIC-401 moisture loop in automatic" }
+- { name: PIC_Auto, role: setpoint, type: BOOL, init: true, desc: "PIC-301 dryer pressure loop in automatic" }
+- { name: ProdAuto, role: setpoint, type: BOOL, init: true, desc: "SIC-401 production loop in automatic" }
+- { name: Decouple, role: setpoint, type: BOOL, init: false, desc: "static decoupler in service" }
+- { name: SwapPairing, role: setpoint, type: BOOL, init: false, desc: "lesson 6: weight on the steam and moisture on the stock (this pairing cannot work)" }
+# ---- manual stations ----
+- { name: StockManual, role: setpoint, type: REAL, init: 55.0, unit: "%", desc: "thick stock valve when its loop is in manual" }
+- { name: PressManual, role: setpoint, type: REAL, init: 306.0, unit: "kPa", desc: "PIC-301 setpoint when the moisture loop is in manual" }
+- { name: SteamManual, role: setpoint, type: REAL, init: 60.0, unit: "%", desc: "steam valve when PIC-301 is in manual" }
+- { name: SpeedManual, role: setpoint, type: REAL, init: 1000.0, unit: "m/min", desc: "machine speed when SIC-401 is in manual" }
+# ---- tuning (table 3.3): gains in output units per input unit, integral times in s ----
+- { name: WIC_Kc, role: setpoint, type: REAL, init: 0.32, unit: "%/(g/m2)", desc: "WIC-401 basis weight: gain" }
+- { name: WIC_Ti, role: setpoint, type: REAL, init: 70.0, unit: "s", desc: "WIC-401 basis weight: integral time" }
+- { name: MIC_Kc, role: setpoint, type: REAL, init: 18.0, unit: "kPa/%", desc: "MIC-401 moisture: gain" }
+- { name: MIC_Ti, role: setpoint, type: REAL, init: 90.0, unit: "s", desc: "MIC-401 moisture: integral time" }
+- { name: PIC_Kc, role: setpoint, type: REAL, init: 0.45, unit: "%/kPa", desc: "PIC-301 dryer pressure: gain" }
+- { name: PIC_Ti, role: setpoint, type: REAL, init: 20.0, unit: "s", desc: "PIC-301 dryer pressure: integral time" }
+- { name: SIC_Kc, role: setpoint, type: REAL, init: 16.0, unit: "(m/min)/(t/h)", desc: "SIC-401 production: gain" }
+- { name: SIC_Ti, role: setpoint, type: REAL, init: 240.0, unit: "s", desc: "SIC-401 production: integral time" }
+- { name: WICS_Kc, role: setpoint, type: REAL, init: 6.0, unit: "kPa/(g/m2)", desc: "swapped pairing, weight: gain" }
+- { name: WICS_Ti, role: setpoint, type: REAL, init: 200.0, unit: "s", desc: "swapped pairing, weight: integral time" }
+- { name: MICS_Kc, role: setpoint, type: REAL, init: 0.35, unit: "%/%", desc: "swapped pairing, moisture: gain" }
+- { name: MICS_Ti, role: setpoint, type: REAL, init: 200.0, unit: "s", desc: "swapped pairing, moisture: integral time" }
+# ---- decoupler (3.26, 3.27) ----
+- { name: D12, role: setpoint, type: REAL, init: 0.023, unit: "%/kPa", desc: "steam-to-stock decoupler gain, -K12/K11" }
+- { name: D21, role: setpoint, type: REAL, init: 14.5, unit: "kPa/%", desc: "stock-to-steam decoupler gain, -K21/K22" }
+- { name: RefStock, role: setpoint, type: REAL, init: 55.0, unit: "%", desc: "design stock valve position" }
+- { name: RefPress, role: setpoint, type: REAL, init: 306.0, unit: "kPa", desc: "design dryer pressure" }
+- { name: RefSteam, role: setpoint, type: REAL, init: 60.0, unit: "%", desc: "design steam valve position" }
+- { name: RefSpeed, role: setpoint, type: REAL, init: 1000.0, unit: "m/min", desc: "design machine speed" }
+# ---- the gauge and the simulation ----
+- { name: ScanPeriodSP, role: setpoint, type: REAL, init: 20.0, unit: "s", desc: "time for one pass of the scanner head, 4 to 40" }
+- { name: SimSpeedSP, role: setpoint, type: INT, init: 5, unit: "x", desc: "simulation speed, 1 to 20 times real time" }
+- { name: NoiseSP, role: setpoint, type: INT, init: 100, unit: "%", desc: "gauge noise: 0 is a perfect gauge, 100 is 0.25 g/m2 and 0.12 % per pass" }
+- { name: Dist_Consistency, role: setpoint, type: REAL, init: 0.0, unit: "%", desc: "disturbance: added to the 3.5 % stock consistency" }
+- { name: Dist_PressDryness, role: setpoint, type: REAL, init: 0.0, unit: "points", desc: "disturbance: added to the 43 % press dryness (a plugged felt is -2)" }
+- { name: Dist_Header, role: setpoint, type: REAL, init: 0.0, unit: "kPa", desc: "disturbance: added to the 550 kPa steam header" }
+- { name: Dist_Hood, role: setpoint, type: REAL, init: 0.0, unit: "g/kg", desc: "disturbance: added to the 140 g/kg hood humidity" }
+# ---- limits ----
+- { name: TrimWidth, role: setpoint, type: REAL, init: 8.0, unit: "m", desc: "width of the sheet" }
+- { name: SettleTimeSP, role: setpoint, type: REAL, init: 90.0, unit: "s", desc: "start-up: hold speed and pressure this long before threading" }
+- { name: WetLimitSP, role: setpoint, type: REAL, init: 8.0, unit: "%", desc: "runnability limit: the sheet is too wet" }
+- { name: DryLimitSP, role: setpoint, type: REAL, init: 3.2, unit: "%", desc: "brittle limit: the sheet is too dry" }
+- { name: ShellHighSP, role: setpoint, type: REAL, init: 142.0, unit: "C", desc: "shell temperature that picks fibers off the sheet" }
+- { name: SteamLimitSP, role: setpoint, type: REAL, init: 95.0, unit: "%", desc: "steam valve demand that counts as wide open" }
+- { name: HeaderLowSP, role: setpoint, type: REAL, init: 450.0, unit: "kPa", desc: "low steam header alarm" }

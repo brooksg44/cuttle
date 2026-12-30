@@ -1,0 +1,344 @@
+(* The operator's side: buttons, manual stations, training controls, totals, panel. *)
+
+(* Commands. They come from the panel, or straight in as events from the dashboard or the HTTP API
+   (server.events in cuttle.yaml). *)
+FUNCTION_BLOCK Buttons
+EVENT_INPUT IND WITH Panel; START; STOP; THREAD; RESET; BREAK; LINEUP; END_EVENT
+EVENT_OUTPUT STARTED; STOPPED; THREADED; WAS_RESET; BROKEN; LINED_UP; END_EVENT
+VAR_INPUT Panel : PanelIn; END_VAR
+VAR
+  e1, e2, e3, e4, e5, e6 : R_TRIG;
+  isStart, isStop, isThread, isReset, isBreak, isLineUp : BOOL;
+END_VAR
+EC_STATES
+  IDLE;
+  EDGES : Edges;
+  DO_STOP : TookStop -> STOPPED;
+  DO_START : TookStart -> STARTED;
+  DO_THREAD : TookThread -> THREADED;
+  DO_RESET : TookReset -> WAS_RESET;
+  DO_BREAK : TookBreak -> BROKEN;
+  DO_LINEUP : TookLineUp -> LINED_UP;
+END_STATES
+EC_TRANSITIONS
+  IDLE TO EDGES := IND;
+  IDLE TO DO_STOP := STOP;
+  IDLE TO DO_START := START;
+  IDLE TO DO_THREAD := THREAD;
+  IDLE TO DO_RESET := RESET;
+  IDLE TO DO_BREAK := BREAK;
+  IDLE TO DO_LINEUP := LINEUP;
+  EDGES TO DO_STOP := [isStop];
+  EDGES TO DO_START := [isStart];
+  EDGES TO DO_THREAD := [isThread];
+  EDGES TO DO_RESET := [isReset];
+  EDGES TO DO_BREAK := [isBreak];
+  EDGES TO DO_LINEUP := [isLineUp];
+  EDGES TO IDLE := 1;
+  DO_STOP TO IDLE := 1;
+  DO_START TO IDLE := 1;
+  DO_THREAD TO IDLE := 1;
+  DO_RESET TO IDLE := 1;
+  DO_BREAK TO IDLE := 1;
+  DO_LINEUP TO IDLE := 1;
+END_TRANSITIONS
+ALGORITHM Edges IN ST:
+  e1(CLK := Panel.PB_Start);        isStart := e1.Q;
+  e2(CLK := NOT Panel.PB_Stop_NC);  isStop := e2.Q;
+  e3(CLK := Panel.PB_Thread);       isThread := e3.Q;
+  e4(CLK := Panel.PB_Reset);        isReset := e4.Q;
+  e5(CLK := Panel.PB_Break);        isBreak := e5.Q;
+  e6(CLK := Panel.PB_LineUp);       isLineUp := e6.Q;
+END_ALGORITHM
+ALGORITHM TookStop IN ST: isStop := FALSE; END_ALGORITHM
+ALGORITHM TookStart IN ST: isStart := FALSE; END_ALGORITHM
+ALGORITHM TookThread IN ST: isThread := FALSE; END_ALGORITHM
+ALGORITHM TookReset IN ST: isReset := FALSE; END_ALGORITHM
+ALGORITHM TookBreak IN ST: isBreak := FALSE; END_ALGORITHM
+ALGORITHM TookLineUp IN ST: isLineUp := FALSE; END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// The panel buttons that change settings: AUTO/MAN, DECOUPLE, WT +-1, MO +-0.1, SIM SPEED; and the setpoints' limits
+FUNCTION_BLOCK SettingKeys
+EVENT_INPUT
+  IND WITH Panel, G, M, S;
+  CLAMP WITH G;
+END_EVENT
+EVENT_OUTPUT GRADE_CHG WITH GOut; MODES_CHG WITH MOut; SIM_CHG WITH SOut; END_EVENT
+VAR_INPUT Panel : PanelIn; G : Grade; M : Modes; S : SimSettings; END_VAR
+VAR_OUTPUT GOut : Grade; MOut : Modes; SOut : SimSettings; END_VAR
+VAR
+  auto, dec, wtUp, wtDn, moUp, moDn, speed : R_TRIG;
+  doGrade, doModes, doSim : BOOL;
+END_VAR
+EC_STATES
+  IDLE;
+  KEYS : Keys, Limit;
+  CLAMPING : Take, Limit;
+  PUT_GRADE : PutGrade -> GRADE_CHG;
+  PUT_MODES : PutModes -> MODES_CHG;
+  PUT_SIM : PutSim -> SIM_CHG;
+END_STATES
+EC_TRANSITIONS
+  IDLE TO KEYS := IND;
+  IDLE TO CLAMPING := CLAMP;
+  KEYS TO PUT_GRADE := [doGrade];
+  KEYS TO PUT_MODES := [doModes];
+  KEYS TO PUT_SIM := [doSim];
+  KEYS TO IDLE := 1;
+  CLAMPING TO PUT_GRADE := [doGrade];
+  CLAMPING TO IDLE := 1;
+  PUT_GRADE TO PUT_MODES := [doModes];
+  PUT_GRADE TO PUT_SIM := [doSim];
+  PUT_GRADE TO IDLE := 1;
+  PUT_MODES TO PUT_SIM := [doSim];
+  PUT_MODES TO IDLE := 1;
+  PUT_SIM TO IDLE := 1;
+END_TRANSITIONS
+ALGORITHM Take IN ST: GOut := G; END_ALGORITHM
+ALGORITHM Keys IN ST:
+  GOut := G; MOut := M; SOut := S;
+  auto(CLK := Panel.PB_QcsAuto);
+  dec(CLK := Panel.PB_Decouple);
+  speed(CLK := Panel.PB_SimSpeed);
+  wtUp(CLK := Panel.PB_WeightUp);
+  wtDn(CLK := Panel.PB_WeightDown);
+  moUp(CLK := Panel.PB_MoistUp);
+  moDn(CLK := Panel.PB_MoistDown);
+  IF auto.Q THEN MOut.QcsAuto := NOT M.QcsAuto; END_IF;
+  IF dec.Q THEN MOut.Decouple := NOT M.Decouple; END_IF;
+  doModes := auto.Q OR dec.Q;
+  IF wtUp.Q THEN GOut.WeightSP := GOut.WeightSP + 1.0; END_IF;
+  IF wtDn.Q THEN GOut.WeightSP := GOut.WeightSP - 1.0; END_IF;
+  IF moUp.Q THEN GOut.MoistSP := GOut.MoistSP + 0.1; END_IF;
+  IF moDn.Q THEN GOut.MoistSP := GOut.MoistSP - 0.1; END_IF;
+  IF speed.Q THEN
+    IF S.SimSpeedSP < 5 THEN SOut.SimSpeedSP := 5;
+    ELSIF S.SimSpeedSP < 10 THEN SOut.SimSpeedSP := 10;
+    ELSE SOut.SimSpeedSP := 1;
+    END_IF;
+  END_IF;
+  doSim := speed.Q;
+END_ALGORITHM
+ALGORITHM Limit IN ST:
+  GOut.WeightSP := LIMIT(45.0, GOut.WeightSP, 130.0);
+  GOut.MoistSP := LIMIT(3.5, GOut.MoistSP, 9.0);
+  GOut.ProdSP := LIMIT(16.0, GOut.ProdSP, 50.0);
+  doGrade := (GOut.WeightSP <> G.WeightSP) OR (GOut.MoistSP <> G.MoistSP) OR (GOut.ProdSP <> G.ProdSP);
+END_ALGORITHM
+ALGORITHM PutGrade IN ST: doGrade := FALSE; END_ALGORITHM
+ALGORITHM PutModes IN ST: doModes := FALSE; END_ALGORITHM
+ALGORITHM PutSim IN ST: doSim := FALSE; END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* The manual stations. A start or a line-up presets them, and in automatic each follows its loop, so a change to
+   manual holds what is there. *)
+FUNCTION_BLOCK ManualStations
+EVENT_INPUT
+  REQ WITH Now, D, M, LineUp, Permissive, StockAuto, PressAuto, Stock, Press, Steam, Speed, Machine;
+  PRESET WITH D;
+END_EVENT
+EVENT_OUTPUT CNF WITH Out; END_EVENT
+VAR_INPUT
+  Now : Stations; D : Design; M : Modes; Machine : MachineIn;
+  LineUp, Permissive, StockAuto, PressAuto : BOOL;
+  Stock, Press, Steam, Speed : REAL;
+END_VAR
+VAR_OUTPUT Out : Stations; END_VAR
+EC_STATES WAIT; FOLLOW : Follow -> CNF; PRESETTING : Preset -> CNF; END_STATES
+EC_TRANSITIONS
+  WAIT TO PRESETTING := PRESET;
+  WAIT TO PRESETTING := REQ [LineUp];
+  WAIT TO FOLLOW := REQ;
+  FOLLOW TO WAIT := 1;
+  PRESETTING TO WAIT := 1;
+END_TRANSITIONS
+ALGORITHM Preset IN ST:
+  Out.StockManual := D.RefStock;
+  Out.PressManual := D.RefPress;
+  Out.SteamManual := D.RefSteam;
+  Out.SpeedManual := D.RefSpeed;
+END_ALGORITHM
+ALGORITHM Follow IN ST:
+  Out := Now;
+  IF StockAuto THEN Out.StockManual := Stock; END_IF;
+  IF PressAuto THEN Out.PressManual := Press; END_IF;
+  IF M.PIC_Auto THEN Out.SteamManual := Steam; ELSE Out.PressManual := Machine.PT301_Dryer; END_IF;
+  IF M.ProdAuto AND Permissive THEN Out.SpeedManual := Speed; END_IF;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* Training: the line-up. Active presets every loop and starts the drive, and half a second later, with those commands
+   already at the machine, Jump tells the simulation to jump to the design line-up. *)
+FUNCTION_BLOCK LineUp
+EVENT_INPUT GO WITH Trip; END_EVENT
+EVENT_OUTPUT CHG WITH Active, Jump; END_EVENT
+VAR_INPUT Trip : BOOL; END_VAR
+VAR_OUTPUT Active, Jump : BOOL; END_VAR
+FBS
+  seq : LineUpSteps;
+  lead : E_DELAY(DT := T#500ms);
+  hold : E_DELAY(DT := T#1s);
+END_FBS
+EVENT_CONNECTIONS
+  GO TO seq.GO;
+  seq.PRESETTING TO lead.START;
+  lead.EO TO seq.NEXT;
+  seq.JUMPING TO hold.START;
+  hold.EO TO seq.NEXT;
+  seq.CHG TO CHG;
+END_CONNECTIONS
+DATA_CONNECTIONS
+  Trip TO seq.Trip;
+  seq.Active TO Active;
+  seq.Jump TO Jump;
+END_CONNECTIONS
+END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK LineUpSteps
+EVENT_INPUT GO WITH Trip; NEXT; END_EVENT
+EVENT_OUTPUT CHG WITH Active, Jump; PRESETTING; JUMPING; END_EVENT
+VAR_INPUT Trip : BOOL; END_VAR
+VAR_OUTPUT Active, Jump : BOOL; END_VAR
+EC_STATES
+  OFF : AllOff -> CHG;
+  PRESET : PresetOn -> CHG, -> PRESETTING;
+  JUMP_NOW : JumpOn -> CHG, -> JUMPING;
+END_STATES
+EC_TRANSITIONS
+  OFF TO PRESET := GO [NOT Trip];
+  PRESET TO JUMP_NOW := NEXT;
+  JUMP_NOW TO OFF := NEXT;
+END_TRANSITIONS
+ALGORITHM AllOff IN ST: Active := FALSE; Jump := FALSE; END_ALGORITHM
+ALGORITHM PresetOn IN ST: Active := TRUE; END_ALGORITHM
+ALGORITHM JumpOn IN ST: Jump := TRUE; END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// OUT is TRUE for PT after GO; GO while it is TRUE is ignored
+FUNCTION_BLOCK Pulse
+EVENT_INPUT GO; END_EVENT
+EVENT_OUTPUT CHG WITH OUT; END_EVENT
+VAR_OUTPUT OUT : BOOL; END_VAR
+FBS
+  latch : E_SR;
+  tmr : E_DELAY(DT := T#300ms);
+END_FBS
+EVENT_CONNECTIONS
+  GO TO latch.S;
+  GO TO tmr.START;
+  tmr.EO TO latch.R;
+  latch.EO TO CHG;
+END_CONNECTIONS
+DATA_CONNECTIONS
+  latch.Q TO OUT;
+END_CONNECTIONS
+END_FUNCTION_BLOCK
+
+// The simulated machine's settings, held inside their ranges
+FUNCTION_BLOCK Simulation
+EVENT_INPUT IND WITH S; END_EVENT
+EVENT_OUTPUT CNF WITH Out, Speed, Period; END_EVENT
+VAR_INPUT S : SimSettings; END_VAR
+VAR_OUTPUT
+  Out : SimCmd;
+  Speed : INT := 1;          // times real time
+  Period : REAL := 20.0;     // s, one pass of the scanner head
+END_VAR
+EC_STATES WAIT; RUN : Settings -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := IND; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Settings IN ST:
+  Speed := LIMIT(1, S.SimSpeedSP, 20);
+  Period := LIMIT(4.0, S.ScanPeriodSP, 40.0);
+  Out.Sim_Speed := Speed;
+  Out.QT401_ScanPeriod := Period;
+  Out.Sim_NoisePct := LIMIT(0, S.NoiseSP, 500);
+  Out.Sim_dConsistency := LIMIT(-1.0, S.Dist_Consistency, 1.0);
+  Out.Sim_dDryness := LIMIT(-10.0, S.Dist_PressDryness, 10.0);
+  Out.Sim_dHeader := LIMIT(-300.0, S.Dist_Header, 300.0);
+  Out.Sim_dHood := LIMIT(-80.0, S.Dist_Hood, 120.0);
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* Paper made, and paper made outside the tolerances, since the last RESET or line-up. Judged on the true sheet, which
+   only a simulation can read; a mill would judge it on the reel in the laboratory. *)
+FUNCTION_BLOCK Totals
+EVENT_INPUT REQ WITH Machine, G, L, Speed, LineUp, DT; RESET; END_EVENT
+EVENT_OUTPUT CNF WITH TonnesMade, OffSpecTonnes, RunSeconds; END_EVENT
+VAR_INPUT
+  Machine : MachineIn; G : Grade; L : Limits;
+  Speed : INT := 1;
+  LineUp : BOOL;
+  DT : REAL := 0.1;          // s, how often REQ comes
+END_VAR
+VAR_OUTPUT TonnesMade, OffSpecTonnes, RunSeconds : REAL; END_VAR
+VAR dtp, made : REAL; END_VAR
+EC_STATES WAIT; ADD_UP : AddUp -> CNF; CLEAR : Clear -> CNF; END_STATES
+EC_TRANSITIONS
+  WAIT TO CLEAR := RESET;
+  WAIT TO CLEAR := REQ [LineUp];
+  WAIT TO ADD_UP := REQ;
+  ADD_UP TO WAIT := 1;
+  CLEAR TO WAIT := 1;
+END_TRANSITIONS
+ALGORITHM Clear IN ST: TonnesMade := 0.0; OffSpecTonnes := 0.0; RunSeconds := 0.0; END_ALGORITHM
+ALGORITHM AddUp IN ST:
+  dtp := DT * INT_TO_REAL(Speed);
+  RunSeconds := RunSeconds + dtp;
+  IF Machine.XS402_SheetAtReel THEN
+    made := Machine.True_BasisWeight * Machine.ST401_Speed * L.TrimWidth * 60.0 / 1000000.0 * dtp / 3600.0;
+    TonnesMade := TonnesMade + made;
+    IF ABS(Machine.True_BasisWeight - G.WeightSP) > G.WeightTol OR ABS(Machine.True_Moisture - G.MoistSP) > G.MoistTol THEN
+      OffSpecTonnes := OffSpecTonnes + made;
+    END_IF;
+  END_IF;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// Lamps, displays and stack light
+FUNCTION_BLOCK PanelDisplay
+EVENT_INPUT
+  REQ WITH Machine, Gauge, G, M, Step, Trip, WeightOff, MoistOff, SteamAtLimit, SheetBreak, QualityAlarm, MachineAlarm,
+    OffSpec, Stock, PressSP, Production;
+END_EVENT
+EVENT_OUTPUT CNF WITH Out; END_EVENT
+VAR_INPUT
+  Machine : MachineIn; Gauge : GaugeIn; G : Grade; M : Modes;
+  Step : INT;
+  Trip, WeightOff, MoistOff, SteamAtLimit, SheetBreak, QualityAlarm, MachineAlarm : BOOL;
+  OffSpec, Stock, PressSP, Production : REAL;
+END_VAR
+VAR_OUTPUT Out : PanelOut; END_VAR
+VAR CONSTANT
+  GREEN : INT := 1;
+  AMBER : INT := 2;
+  RED : INT := 4;
+END_VAR
+EC_STATES WAIT; SHOW : Show -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO SHOW := REQ; SHOW TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Show IN ST:
+  Out.L_Running := Step = 3;
+  Out.L_Break := SheetBreak;
+  Out.L_QcsAuto := M.QcsAuto;
+  Out.L_Decoupled := M.Decouple AND NOT M.SwapPairing;   (* the decoupler has no effect on the swapped pairing *)
+  Out.L_WeightOff := WeightOff;
+  Out.L_MoistOff := MoistOff;
+  Out.L_SteamLimit := SteamAtLimit;
+  Out.L_Trip := Trip;
+  Out.D_WeightSP := G.WeightSP;
+  Out.D_Weight := Gauge.QT401_BasisWeight;
+  Out.D_MoistSP := G.MoistSP;
+  Out.D_Moist := Gauge.QT401_Moisture;
+  Out.D_OffSpec := OffSpec;
+  Out.D_Stock := Stock;
+  Out.D_PressSP := PressSP;
+  Out.D_Press := Machine.PT301_Dryer;
+  Out.D_Speed := Machine.ST401_Speed;
+  Out.D_Production := Production;
+  Out.D_Step := Step;
+  Out.StackLight := 0;
+  IF Out.L_Running THEN Out.StackLight := Out.StackLight + GREEN; END_IF;
+  IF QualityAlarm OR MachineAlarm THEN Out.StackLight := Out.StackLight + AMBER; END_IF;
+  IF Trip OR SheetBreak THEN Out.StackLight := Out.StackLight + RED; END_IF;
+END_ALGORITHM
+END_FUNCTION_BLOCK

@@ -1,0 +1,78 @@
+# Start, thread, break, trip. The machine's switches are set by hand.
+tests:
+  - name: START runs the machine, waits for it to settle, and threads
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, PB_Start: true, SimSpeedSP: 10 }
+      - advance: 1s
+        expect: { seq.Step: 1, M401_DriveRunCmd: true, P101_StockPumpCmd: false, XV301_SteamOpenCmd: false }
+      - given: { PB_Start: false, M401_Running: true }
+        advance: 500ms
+        expect: { P101_StockPumpCmd: true, XV301_SteamOpenCmd: true, NCV101_Cmd: { near: 55.0, tol: 0.01 }, ThreadCmd: false }
+      - given: { P101_Running: true, ST401_Speed: 1000.0, PT301_Dryer: 306.0 }
+        advance: 8s
+        expect: { seq.Step: 1 }              # 80 process seconds, not yet 90
+      - advance: 2s
+        expect: { seq.Step: 2, ThreadCmd: true, seq.Permissive: false }
+      - given: { XS402_SheetAtReel: true, ZS403_Threaded: true }
+        advance: 500ms
+        expect: { seq.Step: 3, ThreadCmd: false, seq.Permissive: true, qcs.sig.WIC_Active: true, qcs.sig.MIC_Active: true, L_Running: true }
+
+  - name: a sheet break holds the quality loops, and THREAD brings the web back
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true,
+                 ST401_Speed: 1000.0, PT301_Dryer: 306.0, PT300_Header: 550.0, QT401_BasisWeight: 80.0,
+                 QT401_Moisture: 5.5 }
+        send: [buttons.LINEUP]
+      - advance: 3s
+        expect: { seq.Step: 3, qcs.sig.WIC_Active: true }
+      - given: { XS402_SheetAtReel: false, ZS403_Threaded: false }
+        advance: 30s
+        expect: { seq.Step: 4, L_Break: true, alarms.SheetBreak: true, StackLight: 4, qcs.sig.WIC_Active: true, qcs.StockCmd: { near: 55.0, tol: 0.01 },
+                  qcs.PressSP: { near: 306.0, tol: 0.1 }, qcs.sig.SIC_Active: false, P101_StockPumpCmd: true, alarms.WeightOffSpec: false }
+      - given: { PB_Thread: true }
+        advance: 500ms
+        expect: { seq.Step: 2, ThreadCmd: true }
+      - given: { PB_Thread: false, XS402_SheetAtReel: true, ZS403_Threaded: true }
+        advance: 500ms
+        expect: { seq.Step: 3 }
+
+  - name: the E-stop trips everything, latches, and is first out
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true }
+        send: [buttons.LINEUP]
+      - advance: 3s
+        expect: { seq.Step: 3 }
+      - given: { PB_EStop_NC: false }
+        advance: 500ms
+        expect: { prot.Trip: true, prot.FirstOut: 1, seq.Step: 0, M401_DriveRunCmd: false, P101_StockPumpCmd: false, XV301_SteamOpenCmd: false,
+                  NCV101_Cmd: 0.0, SCV301_Cmd: 0.0, SC401_SpeedRef: 0.0 }
+      - given: { PB_EStop_NC: true, PB_Start: true }
+        advance: 1s
+        expect: { prot.Trip: true, seq.Step: 0 }          # releasing it does not restart anything
+      - given: { PB_Start: false, PB_Reset: true }
+        advance: 500ms
+        expect: { prot.Trip: false, prot.FirstOut: 0, seq.Step: 0 }
+
+  - name: a drive that does not answer trips after 10 s
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, PB_Start: true }
+      - advance: 9s
+        expect: { prot.Trip: false, M401_DriveRunCmd: true }
+      - advance: 2s
+        expect: { prot.Trip: true, prot.FirstOut: 2, seq.Step: 0, M401_DriveRunCmd: false }
+
+  - name: STOP works from its broken wire
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true }
+        send: [buttons.LINEUP]
+      - advance: 3s
+        expect: { seq.Step: 3 }
+      - given: { PB_Stop_NC: false }
+        advance: 500ms
+        expect: { seq.Step: 0, M401_DriveRunCmd: false }
+
+  - name: panel buttons change the modes and the setpoints
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, PB_QcsAuto: true, PB_WeightUp: true, PB_MoistDown: true }
+      - advance: 500ms
+        expect: { QcsAuto: false, WeightSP: { near: 81.0, tol: 0.001 }, MoistSP: { near: 5.4, tol: 0.001 } }

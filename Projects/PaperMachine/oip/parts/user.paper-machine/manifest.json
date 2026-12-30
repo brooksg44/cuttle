@@ -1,0 +1,7141 @@
+{
+ "id": "user.paper-machine",
+ "name": "Paper Machine",
+ "category": "Equipment",
+ "geometry": {
+  "kind": "rig",
+  "links": [
+   {
+    "name": "floor",
+    "shape": {
+     "kind": "box",
+     "size": [
+      34.5,
+      0.1,
+      6.0
+     ]
+    },
+    "offset": [
+     -2.2,
+     -0.02,
+     0
+    ],
+    "color": [
+     0.4,
+     0.42,
+     0.44
+    ],
+    "collision": "none",
+    "roughness": 1.0,
+    "metalness": 0.0
+   },
+   {
+    "name": "chest",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 1.0,
+     "height": 2.6
+    },
+    "offset": [
+     -17.9,
+     1.3,
+     0
+    ],
+    "color": [
+     0.55,
+     0.62,
+     0.5
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "chest_rim",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 1.04,
+     "height": 0.08
+    },
+    "offset": [
+     -17.9,
+     2.6,
+     0
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "chest_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.325,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     -17.9,
+     1.7,
+     1.03
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "chest_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "chestLbl",
+     "size": [
+      1.275,
+      0.13
+     ]
+    },
+    "offset": [
+     -17.9,
+     1.7,
+     1.05
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "p_suc",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.12,
+     "height": 0.8
+    },
+    "offset": [
+     -16.6,
+     0.5,
+     0
+    ],
+    "color": [
+     0.55,
+     0.62,
+     0.5
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     0,
+     0,
+     1.5708
+    ]
+   },
+   {
+    "name": "p_case",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.32,
+     "height": 0.35
+    },
+    "offset": [
+     -16.1,
+     0.5,
+     0
+    ],
+    "color": [
+     0.12,
+     0.42,
+     0.75
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "p_base",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.8,
+      0.18,
+      0.8
+     ]
+    },
+    "offset": [
+     -16.1,
+     0.09,
+     0
+    ],
+    "color": [
+     0.55,
+     0.55,
+     0.53
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "roPump",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -16.1,
+     0.5,
+     0.2
+    ]
+   },
+   {
+    "name": "roPump_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.14,
+     "height": 0.12
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roPump",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roPump_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.24,
+      0.05,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0.07
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roPump"
+   },
+   {
+    "name": "p101_lp",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.07,
+     "height": 0.02
+    },
+    "offset": [
+     -16.5,
+     1.05,
+     0.37
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "pump",
+      "emissive": [
+       0.1,
+       1,
+       0.2
+      ],
+      "offColor": [
+       0.02,
+       0.18,
+       0.04
+      ]
+     }
+    ]
+   },
+   {
+    "name": "p101_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     -16.0625,
+     1.05,
+     0.35
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "p101_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "p101Lbl",
+     "size": [
+      0.45,
+      0.13
+     ]
+    },
+    "offset": [
+     -16.0625,
+     1.05,
+     0.37
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "p_up",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.1,
+     "height": 1.3
+    },
+    "offset": [
+     -15.6,
+     1.35,
+     0
+    ],
+    "color": [
+     0.55,
+     0.62,
+     0.5
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "p_out",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.1,
+     "height": 0.35
+    },
+    "offset": [
+     -15.675,
+     0.75,
+     0
+    ],
+    "color": [
+     0.55,
+     0.62,
+     0.5
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     0,
+     0,
+     1.5708
+    ]
+   },
+   {
+    "name": "p_run",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.1,
+     "height": 2.4
+    },
+    "offset": [
+     -14.5,
+     2.0,
+     0
+    ],
+    "color": [
+     0.55,
+     0.62,
+     0.5
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     0,
+     0,
+     1.5708
+    ]
+   },
+   {
+    "name": "ncv_body",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.3718,
+      0.286,
+      0.286
+     ]
+    },
+    "offset": [
+     -14.5,
+     2.0,
+     0
+    ],
+    "color": [
+     0.12,
+     0.42,
+     0.75
+    ],
+    "collision": "none",
+    "metalness": 0.5,
+    "roughness": 0.4
+   },
+   {
+    "name": "ncv_bonnet",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.065,
+     "height": 0.325
+    },
+    "offset": [
+     -14.5,
+     2.299,
+     0
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "ncv",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -14.5,
+     2.468,
+     0
+    ]
+   },
+   {
+    "name": "ncv_stem",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.026000000000000002,
+     "height": 0.41
+    },
+    "offset": [
+     0,
+     0.055,
+     0
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "ncv"
+   },
+   {
+    "name": "ncv_act",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.18200000000000002,
+     "height": 0.39
+    },
+    "offset": [
+     0,
+     0.39,
+     0
+    ],
+    "color": [
+     0.85,
+     0.85,
+     0.82
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "ncv"
+   },
+   {
+    "name": "ncv_ind",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.14,
+      0.24,
+      0.1
+     ]
+    },
+    "offset": [
+     -14.227,
+     2.05,
+     0
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "ncv_lo",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.035,
+     "height": 0.02
+    },
+    "offset": [
+     -14.227,
+     2.105,
+     0.055
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "ncv_o",
+      "emissive": [
+       0.1,
+       1,
+       0.2
+      ],
+      "offColor": [
+       0.02,
+       0.18,
+       0.04
+      ]
+     }
+    ]
+   },
+   {
+    "name": "ncv_lc",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.035,
+     "height": 0.02
+    },
+    "offset": [
+     -14.227,
+     1.995,
+     0.055
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "ncv_c",
+      "emissive": [
+       1,
+       0.12,
+       0.08
+      ],
+      "offColor": [
+       0.2,
+       0.03,
+       0.02
+      ]
+     }
+    ]
+   },
+   {
+    "name": "ncv_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.025,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     -14.5,
+     1.657,
+     0.193
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "ncv_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "ncvLbl",
+     "size": [
+      0.975,
+      0.13
+     ]
+    },
+    "offset": [
+     -14.5,
+     1.657,
+     0.213
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "ncv_pctb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.9,
+      0.2,
+      0.03
+     ]
+    },
+    "offset": [
+     -14.5,
+     1.417,
+     0.193
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "ncv_pct",
+    "shape": {
+     "kind": "label",
+     "textFrom": "ncv",
+     "size": [
+      0.85,
+      0.14
+     ]
+    },
+    "offset": [
+     -14.5,
+     1.417,
+     0.213
+    ],
+    "color": [
+     1,
+     0.75,
+     0.2
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "hbox",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.0,
+      1.0,
+      2.8
+     ]
+    },
+    "offset": [
+     -12.85,
+     2.0,
+     0
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "hbox_lip",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.35,
+      0.18,
+      2.6
+     ]
+    },
+    "offset": [
+     -12.25,
+     1.72,
+     0
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "hbox_leg",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.8,
+      1.5,
+      2.8
+     ]
+    },
+    "offset": [
+     -12.85,
+     0.75,
+     0
+    ],
+    "color": [
+     0.55,
+     0.55,
+     0.53
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "hbox_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.575,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     -12.85,
+     2.1,
+     1.42
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "hbox_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "hboxLbl",
+     "size": [
+      0.525,
+      0.13
+     ]
+    },
+    "offset": [
+     -12.85,
+     2.1,
+     1.44
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "roWire1",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -12.1,
+     1.24,
+     0
+    ]
+   },
+   {
+    "name": "roWire1_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.34,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.5,
+     0.52,
+     0.55
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roWire1",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roWire1_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.578,
+      0.0544,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roWire1"
+   },
+   {
+    "name": "roWire2",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -6.85,
+     1.24,
+     0
+    ]
+   },
+   {
+    "name": "roWire2_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.34,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.5,
+     0.52,
+     0.55
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roWire2",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roWire2_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.578,
+      0.0544,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roWire2"
+   },
+   {
+    "name": "wire_top",
+    "shape": {
+     "kind": "box",
+     "size": [
+      5.25,
+      0.015,
+      2.8
+     ]
+    },
+    "offset": [
+     -9.47,
+     1.588,
+     0
+    ],
+    "color": [
+     0.45,
+     0.5,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "wire_bot",
+    "shape": {
+     "kind": "box",
+     "size": [
+      5.25,
+      0.015,
+      2.8
+     ]
+    },
+    "offset": [
+     -9.47,
+     0.89,
+     0
+    ],
+    "color": [
+     0.45,
+     0.5,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "foil0",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.35,
+      0.22,
+      2.7
+     ]
+    },
+    "offset": [
+     -11.2,
+     1.46,
+     0
+    ],
+    "color": [
+     0.34,
+     0.38,
+     0.42
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "foil1",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.35,
+      0.22,
+      2.7
+     ]
+    },
+    "offset": [
+     -10.35,
+     1.46,
+     0
+    ],
+    "color": [
+     0.34,
+     0.38,
+     0.42
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "foil2",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.35,
+      0.22,
+      2.7
+     ]
+    },
+    "offset": [
+     -9.5,
+     1.46,
+     0
+    ],
+    "color": [
+     0.34,
+     0.38,
+     0.42
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "foil3",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.35,
+      0.22,
+      2.7
+     ]
+    },
+    "offset": [
+     -8.65,
+     1.46,
+     0
+    ],
+    "color": [
+     0.34,
+     0.38,
+     0.42
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "foil4",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.35,
+      0.22,
+      2.7
+     ]
+    },
+    "offset": [
+     -7.8,
+     1.46,
+     0
+    ],
+    "color": [
+     0.34,
+     0.38,
+     0.42
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "wire_beam",
+    "shape": {
+     "kind": "box",
+     "size": [
+      5.6,
+      0.16,
+      0.12
+     ]
+    },
+    "offset": [
+     -9.4,
+     0.55,
+     1.3
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "wire_leg0",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.16,
+      0.5,
+      2.8
+     ]
+    },
+    "offset": [
+     -11.8,
+     0.25,
+     0
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "wire_leg1",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.16,
+      0.5,
+      2.8
+     ]
+    },
+    "offset": [
+     -9.4,
+     0.25,
+     0
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "wire_leg2",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.16,
+      0.5,
+      2.8
+     ]
+    },
+    "offset": [
+     -7.1,
+     0.25,
+     0
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "web1",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "web1_s",
+    "shape": {
+     "kind": "box",
+     "size": [
+      5.6,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     -9.4,
+     1.604,
+     0
+    ],
+    "color": [
+     0.8,
+     0.84,
+     0.84
+    ],
+    "collision": "none",
+    "parent": "web1",
+    "rotation": [
+     0,
+     0,
+     0.0
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "st_wire1",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -12.2,
+     1.616,
+     0
+    ],
+    "parent": "web1"
+   },
+   {
+    "name": "st_wire1_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.08,
+      0.008,
+      2.5
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.55,
+     0.65,
+     0.72
+    ],
+    "collision": "none",
+    "parent": "st_wire1"
+   },
+   {
+    "name": "st_wire2",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -12.2,
+     1.616,
+     0
+    ],
+    "parent": "web1"
+   },
+   {
+    "name": "st_wire2_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.08,
+      0.008,
+      2.5
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.55,
+     0.65,
+     0.72
+    ],
+    "collision": "none",
+    "parent": "st_wire2"
+   },
+   {
+    "name": "wire_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.4,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     -9.4,
+     0.85,
+     1.46
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "wire_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "wireLbl",
+     "size": [
+      1.3499999999999999,
+      0.13
+     ]
+    },
+    "offset": [
+     -9.4,
+     0.85,
+     1.48
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "roPress1",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -5.8,
+     1.215,
+     0
+    ]
+   },
+   {
+    "name": "roPress1_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.38,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.5,
+     0.52,
+     0.55
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roPress1",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roPress1_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.646,
+      0.0608,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roPress1"
+   },
+   {
+    "name": "roPress2",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -5.8,
+     2.0,
+     0
+    ]
+   },
+   {
+    "name": "roPress2_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.38,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.5,
+     0.52,
+     0.55
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roPress2",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roPress2_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.646,
+      0.0608,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roPress2"
+   },
+   {
+    "name": "press_fr0b",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.28,
+      2.3,
+      0.14
+     ]
+    },
+    "offset": [
+     -5.8,
+     1.15,
+     -1.56
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "press_fr0f",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.28,
+      2.3,
+      0.14
+     ]
+    },
+    "offset": [
+     -5.8,
+     1.15,
+     1.56
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "roPress3",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -4.45,
+     1.215,
+     0
+    ]
+   },
+   {
+    "name": "roPress3_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.38,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.5,
+     0.52,
+     0.55
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roPress3",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roPress3_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.646,
+      0.0608,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roPress3"
+   },
+   {
+    "name": "roPress4",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -4.45,
+     2.0,
+     0
+    ]
+   },
+   {
+    "name": "roPress4_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.38,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.5,
+     0.52,
+     0.55
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roPress4",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roPress4_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.646,
+      0.0608,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roPress4"
+   },
+   {
+    "name": "press_fr1b",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.28,
+      2.3,
+      0.14
+     ]
+    },
+    "offset": [
+     -4.45,
+     1.15,
+     -1.56
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "press_fr1f",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.28,
+      2.3,
+      0.14
+     ]
+    },
+    "offset": [
+     -4.45,
+     1.15,
+     1.56
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "web2",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "web2_s",
+    "shape": {
+     "kind": "box",
+     "size": [
+      2.8,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     -5.2,
+     1.604,
+     0
+    ],
+    "color": [
+     0.8,
+     0.84,
+     0.84
+    ],
+    "collision": "none",
+    "parent": "web2",
+    "rotation": [
+     0,
+     0,
+     0.0
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "st_press1",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -6.6,
+     1.614,
+     0
+    ],
+    "parent": "web2"
+   },
+   {
+    "name": "st_press1_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.08,
+      0.006,
+      2.5
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.55,
+     0.65,
+     0.72
+    ],
+    "collision": "none",
+    "parent": "st_press1"
+   },
+   {
+    "name": "st_press2",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -6.6,
+     1.614,
+     0
+    ],
+    "parent": "web2"
+   },
+   {
+    "name": "st_press2_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.08,
+      0.006,
+      2.5
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.55,
+     0.65,
+     0.72
+    ],
+    "collision": "none",
+    "parent": "st_press2"
+   },
+   {
+    "name": "press_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     -5.125,
+     2.62,
+     1.64
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "press_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "pressLbl",
+     "size": [
+      0.45,
+      0.13
+     ]
+    },
+    "offset": [
+     -5.125,
+     2.62,
+     1.66
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "press_rb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.3,
+      0.22,
+      0.04
+     ]
+    },
+    "offset": [
+     -5.125,
+     2.36,
+     1.64
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "press_rd",
+    "shape": {
+     "kind": "label",
+     "textFrom": "drPress",
+     "size": [
+      1.2,
+      0.16
+     ]
+    },
+    "offset": [
+     -5.125,
+     2.36,
+     1.665
+    ],
+    "color": [
+     1,
+     0.75,
+     0.2
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "roDry1",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -3.1844,
+     2.7,
+     0
+    ]
+   },
+   {
+    "name": "roDry1_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.66,
+     0.58,
+     0.5
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry1",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry1_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry1"
+   },
+   {
+    "name": "roDry2",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -2.3531,
+     1.4,
+     0
+    ]
+   },
+   {
+    "name": "roDry2_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.66,
+     0.58,
+     0.5
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry2",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry2_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry2"
+   },
+   {
+    "name": "roDry3",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -1.5219,
+     2.7,
+     0
+    ]
+   },
+   {
+    "name": "roDry3_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.66,
+     0.58,
+     0.5
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry3",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry3_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry3"
+   },
+   {
+    "name": "roDry4",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -0.6906,
+     1.4,
+     0
+    ]
+   },
+   {
+    "name": "roDry4_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.66,
+     0.58,
+     0.5
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry4",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry4_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry4"
+   },
+   {
+    "name": "roDry5",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     0.1406,
+     2.7,
+     0
+    ]
+   },
+   {
+    "name": "roDry5_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.72,
+     0.54,
+     0.42
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry5",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry5_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry5"
+   },
+   {
+    "name": "roDry6",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     0.9719,
+     1.4,
+     0
+    ]
+   },
+   {
+    "name": "roDry6_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.72,
+     0.54,
+     0.42
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry6",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry6_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry6"
+   },
+   {
+    "name": "roDry7",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     1.8031,
+     2.7,
+     0
+    ]
+   },
+   {
+    "name": "roDry7_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.72,
+     0.54,
+     0.42
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry7",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry7_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry7"
+   },
+   {
+    "name": "roDry8",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     2.6344,
+     1.4,
+     0
+    ]
+   },
+   {
+    "name": "roDry8_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.72,
+     0.54,
+     0.42
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry8",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry8_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry8"
+   },
+   {
+    "name": "roDry9",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     3.4656,
+     2.7,
+     0
+    ]
+   },
+   {
+    "name": "roDry9_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.72,
+     0.54,
+     0.42
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry9",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry9_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry9"
+   },
+   {
+    "name": "roDry10",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     4.2969,
+     1.4,
+     0
+    ]
+   },
+   {
+    "name": "roDry10_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.72,
+     0.54,
+     0.42
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry10",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry10_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry10"
+   },
+   {
+    "name": "roDry11",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     5.1281,
+     2.7,
+     0
+    ]
+   },
+   {
+    "name": "roDry11_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.72,
+     0.54,
+     0.42
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry11",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry11_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry11"
+   },
+   {
+    "name": "roDry12",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     5.9594,
+     1.4,
+     0
+    ]
+   },
+   {
+    "name": "roDry12_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.72,
+     0.54,
+     0.42
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry12",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry12_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry12"
+   },
+   {
+    "name": "roDry13",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     6.7906,
+     2.7,
+     0
+    ]
+   },
+   {
+    "name": "roDry13_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.69,
+     0.56,
+     0.46
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry13",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry13_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry13"
+   },
+   {
+    "name": "roDry14",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     7.6219,
+     1.4,
+     0
+    ]
+   },
+   {
+    "name": "roDry14_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.69,
+     0.56,
+     0.46
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry14",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry14_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry14"
+   },
+   {
+    "name": "roDry15",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     8.4531,
+     2.7,
+     0
+    ]
+   },
+   {
+    "name": "roDry15_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.69,
+     0.56,
+     0.46
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry15",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry15_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry15"
+   },
+   {
+    "name": "roDry16",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     9.2844,
+     1.4,
+     0
+    ]
+   },
+   {
+    "name": "roDry16_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.5,
+     "height": 2.8
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.69,
+     0.56,
+     0.46
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roDry16",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roDry16_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.85,
+      0.08,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.412
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "roDry16"
+   },
+   {
+    "name": "web3",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "web4",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "web5",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "web3_in",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1041,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     -3.7522,
+     2.15,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web3",
+    "rotation": [
+     0,
+     0,
+     1.4841
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap1",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     -3.1844,
+     2.7,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web3",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw1",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     -2.7687,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web3",
+    "rotation": [
+     0,
+     0,
+     -1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap2",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     -2.3531,
+     1.4,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web3",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw2",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     -1.9375,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web3",
+    "rotation": [
+     0,
+     0,
+     1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap3",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     -1.5219,
+     2.7,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web3",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw3",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     -1.1062,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web3",
+    "rotation": [
+     0,
+     0,
+     -1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap4",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     -0.6906,
+     1.4,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web3",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw4",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     -0.275,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web3",
+    "rotation": [
+     0,
+     0,
+     1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap5",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     0.1406,
+     2.7,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web4",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw5",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     0.5562,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web4",
+    "rotation": [
+     0,
+     0,
+     -1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap6",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     0.9719,
+     1.4,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web4",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw6",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     1.3875,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web4",
+    "rotation": [
+     0,
+     0,
+     1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap7",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     1.8031,
+     2.7,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web4",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw7",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     2.2187,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web4",
+    "rotation": [
+     0,
+     0,
+     -1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap8",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     2.6344,
+     1.4,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web4",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw8",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     3.05,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web4",
+    "rotation": [
+     0,
+     0,
+     1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap9",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     3.4656,
+     2.7,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web4",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw9",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     3.8813,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web4",
+    "rotation": [
+     0,
+     0,
+     -1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap10",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     4.2969,
+     1.4,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web4",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw10",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     4.7125,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web4",
+    "rotation": [
+     0,
+     0,
+     1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap11",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     5.1281,
+     2.7,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web4",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw11",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     5.5437,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web4",
+    "rotation": [
+     0,
+     0,
+     -1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap12",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     5.9594,
+     1.4,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web4",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw12",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     6.375,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web4",
+    "rotation": [
+     0,
+     0,
+     1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap13",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     6.7906,
+     2.7,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web5",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw13",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     7.2062,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web5",
+    "rotation": [
+     0,
+     0,
+     -1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap14",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     7.6219,
+     1.4,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web5",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw14",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     8.0375,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web5",
+    "rotation": [
+     0,
+     0,
+     1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap15",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     8.4531,
+     2.7,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web5",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "draw15",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.1543,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     8.8687,
+     2.05,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web5",
+    "rotation": [
+     0,
+     0,
+     -1.7275
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "wrap16",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.512,
+     "height": 2.6
+    },
+    "offset": [
+     9.2844,
+     1.4,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.9,
+    "parent": "web5",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "opacity": 0.92
+   },
+   {
+    "name": "web5_out",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     9.7964,
+     1.65,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web5",
+    "rotation": [
+     0,
+     0,
+     1.5708
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "rope_dryA",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.015,
+     "height": 3.3
+    },
+    "offset": [
+     -1.95,
+     3.3,
+     1.35
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     0,
+     0,
+     1.5708
+    ]
+   },
+   {
+    "name": "st_dryA1",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -3.6,
+     3.3,
+     1.35
+    ]
+   },
+   {
+    "name": "st_dryA1_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.22,
+      0.06,
+      0.06
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "st_dryA1"
+   },
+   {
+    "name": "st_dryA2",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -3.6,
+     3.3,
+     1.35
+    ]
+   },
+   {
+    "name": "st_dryA2_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.22,
+      0.06,
+      0.06
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "st_dryA2"
+   },
+   {
+    "name": "rope_dryB",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.015,
+     "height": 6.7
+    },
+    "offset": [
+     3.05,
+     3.3,
+     1.35
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     0,
+     0,
+     1.5708
+    ]
+   },
+   {
+    "name": "st_dryB1",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -0.3,
+     3.3,
+     1.35
+    ]
+   },
+   {
+    "name": "st_dryB1_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.22,
+      0.06,
+      0.06
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "st_dryB1"
+   },
+   {
+    "name": "st_dryB2",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -0.3,
+     3.3,
+     1.35
+    ]
+   },
+   {
+    "name": "st_dryB2_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.22,
+      0.06,
+      0.06
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "st_dryB2"
+   },
+   {
+    "name": "rope_dryC",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.015,
+     "height": 3.3
+    },
+    "offset": [
+     8.05,
+     3.3,
+     1.35
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     0,
+     0,
+     1.5708
+    ]
+   },
+   {
+    "name": "st_dryC1",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     6.4,
+     3.3,
+     1.35
+    ]
+   },
+   {
+    "name": "st_dryC1_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.22,
+      0.06,
+      0.06
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "st_dryC1"
+   },
+   {
+    "name": "st_dryC2",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     6.4,
+     3.3,
+     1.35
+    ]
+   },
+   {
+    "name": "st_dryC2_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.22,
+      0.06,
+      0.06
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "st_dryC2"
+   },
+   {
+    "name": "dry_col0b",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.14,
+      3.75,
+      0.14
+     ]
+    },
+    "offset": [
+     -3.62,
+     1.875,
+     -1.6
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "dry_col0f",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.14,
+      3.75,
+      0.14
+     ]
+    },
+    "offset": [
+     -3.62,
+     1.875,
+     1.6
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "dry_col1b",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.14,
+      3.75,
+      0.14
+     ]
+    },
+    "offset": [
+     -0.3,
+     1.875,
+     -1.6
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "dry_col1f",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.14,
+      3.75,
+      0.14
+     ]
+    },
+    "offset": [
+     -0.3,
+     1.875,
+     1.6
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "dry_col2b",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.14,
+      3.75,
+      0.14
+     ]
+    },
+    "offset": [
+     6.4,
+     1.875,
+     -1.6
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "dry_col2f",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.14,
+      3.75,
+      0.14
+     ]
+    },
+    "offset": [
+     6.4,
+     1.875,
+     1.6
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "dry_col3b",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.14,
+      3.75,
+      0.14
+     ]
+    },
+    "offset": [
+     9.82,
+     1.875,
+     -1.6
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "dry_col3f",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.14,
+      3.75,
+      0.14
+     ]
+    },
+    "offset": [
+     9.82,
+     1.875,
+     1.6
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "dry_rail",
+    "shape": {
+     "kind": "box",
+     "size": [
+      13.3,
+      0.14,
+      0.1
+     ]
+    },
+    "offset": [
+     3.05,
+     0.62,
+     1.6
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "hood",
+    "shape": {
+     "kind": "box",
+     "size": [
+      13.7,
+      0.5,
+      3.5
+     ]
+    },
+    "offset": [
+     3.05,
+     4.0,
+     0
+    ],
+    "color": [
+     0.75,
+     0.85,
+     0.92
+    ],
+    "collision": "none",
+    "opacity": 0.3
+   },
+   {
+    "name": "stack0",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.3,
+     "height": 1.5
+    },
+    "offset": [
+     -1.6,
+     4.9,
+     0.6
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "plume1",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -1.6,
+     5.35,
+     0.6
+    ]
+   },
+   {
+    "name": "plume1_p",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.25,
+     "height": 0.4
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.92,
+     0.93,
+     0.95
+    ],
+    "collision": "none",
+    "metalness": 0.0,
+    "roughness": 1.0,
+    "parent": "plume1",
+    "opacity": 0.35
+   },
+   {
+    "name": "stack1",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.3,
+     "height": 1.5
+    },
+    "offset": [
+     3.2,
+     4.9,
+     0.6
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "plume2",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     3.2,
+     5.35,
+     0.6
+    ]
+   },
+   {
+    "name": "plume2_p",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.25,
+     "height": 0.4
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.92,
+     0.93,
+     0.95
+    ],
+    "collision": "none",
+    "metalness": 0.0,
+    "roughness": 1.0,
+    "parent": "plume2",
+    "opacity": 0.35
+   },
+   {
+    "name": "stack2",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.3,
+     "height": 1.5
+    },
+    "offset": [
+     7.7,
+     4.9,
+     0.6
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "plume3",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     7.7,
+     5.35,
+     0.6
+    ]
+   },
+   {
+    "name": "plume3_p",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.25,
+     "height": 0.4
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.92,
+     0.93,
+     0.95
+    ],
+    "collision": "none",
+    "metalness": 0.0,
+    "roughness": 1.0,
+    "parent": "plume3",
+    "opacity": 0.35
+   },
+   {
+    "name": "grp1_bd",
+    "shape": {
+     "kind": "box",
+     "size": [
+      2.2,
+      0.8,
+      0.05
+     ]
+    },
+    "offset": [
+     -1.95,
+     3.87,
+     1.82
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp1_nm",
+    "shape": {
+     "kind": "label",
+     "textParam": "grp1Lbl",
+     "size": [
+      1.6,
+      0.18
+     ]
+    },
+    "offset": [
+     -2.1,
+     4.12,
+     1.85
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp1_p",
+    "shape": {
+     "kind": "label",
+     "textFrom": "p1Txt",
+     "size": [
+      2.05,
+      0.18
+     ]
+    },
+    "offset": [
+     -1.95,
+     3.87,
+     1.85
+    ],
+    "color": [
+     1,
+     0.75,
+     0.2
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp1_d",
+    "shape": {
+     "kind": "label",
+     "textFrom": "drG1",
+     "size": [
+      1.6,
+      0.18
+     ]
+    },
+    "offset": [
+     -1.95,
+     3.62,
+     1.85
+    ],
+    "color": [
+     0.3,
+     1,
+     0.45
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp1_hot",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.07,
+     "height": 0.02
+    },
+    "offset": [
+     -1.03,
+     4.12,
+     1.85
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "hot1",
+      "emissive": [
+       1,
+       0.55,
+       0.05
+      ],
+      "offColor": [
+       0.22,
+       0.12,
+       0.02
+      ]
+     }
+    ]
+   },
+   {
+    "name": "grp2_bd",
+    "shape": {
+     "kind": "box",
+     "size": [
+      2.2,
+      0.8,
+      0.05
+     ]
+    },
+    "offset": [
+     3.05,
+     3.87,
+     1.82
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp2_nm",
+    "shape": {
+     "kind": "label",
+     "textParam": "grp2Lbl",
+     "size": [
+      1.6,
+      0.18
+     ]
+    },
+    "offset": [
+     2.9,
+     4.12,
+     1.85
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp2_p",
+    "shape": {
+     "kind": "label",
+     "textFrom": "p2Txt",
+     "size": [
+      2.05,
+      0.18
+     ]
+    },
+    "offset": [
+     3.05,
+     3.87,
+     1.85
+    ],
+    "color": [
+     1,
+     0.75,
+     0.2
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp2_d",
+    "shape": {
+     "kind": "label",
+     "textFrom": "drG2",
+     "size": [
+      1.6,
+      0.18
+     ]
+    },
+    "offset": [
+     3.05,
+     3.62,
+     1.85
+    ],
+    "color": [
+     0.3,
+     1,
+     0.45
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp2_hot",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.07,
+     "height": 0.02
+    },
+    "offset": [
+     3.97,
+     4.12,
+     1.85
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "hot2",
+      "emissive": [
+       1,
+       0.55,
+       0.05
+      ],
+      "offColor": [
+       0.22,
+       0.12,
+       0.02
+      ]
+     }
+    ]
+   },
+   {
+    "name": "grp3_bd",
+    "shape": {
+     "kind": "box",
+     "size": [
+      2.2,
+      0.8,
+      0.05
+     ]
+    },
+    "offset": [
+     8.05,
+     3.87,
+     1.82
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp3_nm",
+    "shape": {
+     "kind": "label",
+     "textParam": "grp3Lbl",
+     "size": [
+      1.6,
+      0.18
+     ]
+    },
+    "offset": [
+     7.9,
+     4.12,
+     1.85
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp3_p",
+    "shape": {
+     "kind": "label",
+     "textFrom": "p3Txt",
+     "size": [
+      2.05,
+      0.18
+     ]
+    },
+    "offset": [
+     8.05,
+     3.87,
+     1.85
+    ],
+    "color": [
+     1,
+     0.75,
+     0.2
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp3_d",
+    "shape": {
+     "kind": "label",
+     "textFrom": "drG3",
+     "size": [
+      1.6,
+      0.18
+     ]
+    },
+    "offset": [
+     8.05,
+     3.62,
+     1.85
+    ],
+    "color": [
+     0.3,
+     1,
+     0.45
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "grp3_hot",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.07,
+     "height": 0.02
+    },
+    "offset": [
+     8.97,
+     4.12,
+     1.85
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "hot3",
+      "emissive": [
+       1,
+       0.55,
+       0.05
+      ],
+      "offColor": [
+       0.22,
+       0.12,
+       0.02
+      ]
+     }
+    ]
+   },
+   {
+    "name": "hdr",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.14,
+     "height": 14.2
+    },
+    "offset": [
+     1.5,
+     5.15,
+     -1.0
+    ],
+    "color": [
+     0.8,
+     0.42,
+     0.22
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     0,
+     0,
+     1.5708
+    ]
+   },
+   {
+    "name": "xv301",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.4,
+      0.4,
+      0.4
+     ]
+    },
+    "offset": [
+     -4.7,
+     5.15,
+     -1.0
+    ],
+    "color": [
+     0.12,
+     0.42,
+     0.75
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "hdr_up",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.14,
+     "height": 5.15
+    },
+    "offset": [
+     -5.6,
+     2.575,
+     -1.8
+    ],
+    "color": [
+     0.8,
+     0.42,
+     0.22
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "hdr_el",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.14,
+     "height": 0.8
+    },
+    "offset": [
+     -5.6,
+     5.15,
+     -1.4
+    ],
+    "color": [
+     0.8,
+     0.42,
+     0.22
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "drop0",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.08,
+     "height": 3.15
+    },
+    "offset": [
+     -2.7,
+     3.575,
+     -1.75
+    ],
+    "color": [
+     0.8,
+     0.42,
+     0.22
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "drop_el0",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.08,
+     "height": 0.75
+    },
+    "offset": [
+     -2.7,
+     5.15,
+     -1.375
+    ],
+    "color": [
+     0.8,
+     0.42,
+     0.22
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "drop1",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.08,
+     "height": 3.15
+    },
+    "offset": [
+     3.05,
+     3.575,
+     -1.75
+    ],
+    "color": [
+     0.8,
+     0.42,
+     0.22
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "drop_el1",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.08,
+     "height": 0.75
+    },
+    "offset": [
+     3.05,
+     5.15,
+     -1.375
+    ],
+    "color": [
+     0.8,
+     0.42,
+     0.22
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "drop2",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.08,
+     "height": 3.15
+    },
+    "offset": [
+     7.6,
+     3.575,
+     -1.75
+    ],
+    "color": [
+     0.8,
+     0.42,
+     0.22
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "drop_el2",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.08,
+     "height": 0.75
+    },
+    "offset": [
+     7.6,
+     5.15,
+     -1.375
+    ],
+    "color": [
+     0.8,
+     0.42,
+     0.22
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "scv_body",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5205,
+      0.4004,
+      0.4004
+     ]
+    },
+    "offset": [
+     -3.1,
+     5.15,
+     -1.0
+    ],
+    "color": [
+     0.12,
+     0.42,
+     0.75
+    ],
+    "collision": "none",
+    "metalness": 0.5,
+    "roughness": 0.4
+   },
+   {
+    "name": "scv_bonnet",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.065,
+     "height": 0.325
+    },
+    "offset": [
+     -3.1,
+     5.5062,
+     -1.0
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5
+   },
+   {
+    "name": "scv",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     -3.1,
+     5.6752,
+     -1.0
+    ]
+   },
+   {
+    "name": "scv_stem",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.026000000000000002,
+     "height": 0.41
+    },
+    "offset": [
+     0,
+     0.055,
+     0
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "scv"
+   },
+   {
+    "name": "scv_act",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.18200000000000002,
+     "height": 0.39
+    },
+    "offset": [
+     0,
+     0.39,
+     0
+    ],
+    "color": [
+     0.85,
+     0.85,
+     0.82
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "scv"
+   },
+   {
+    "name": "scv_ind",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.14,
+      0.24,
+      0.1
+     ]
+    },
+    "offset": [
+     -2.7698,
+     5.2,
+     -1.0
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "scv_lo",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.035,
+     "height": 0.02
+    },
+    "offset": [
+     -2.7698,
+     5.255,
+     -0.945
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "scv_o",
+      "emissive": [
+       0.1,
+       1,
+       0.2
+      ],
+      "offColor": [
+       0.02,
+       0.18,
+       0.04
+      ]
+     }
+    ]
+   },
+   {
+    "name": "scv_lc",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.035,
+     "height": 0.02
+    },
+    "offset": [
+     -2.7698,
+     5.145,
+     -0.945
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "scv_c",
+      "emissive": [
+       1,
+       0.12,
+       0.08
+      ],
+      "offColor": [
+       0.2,
+       0.03,
+       0.02
+      ]
+     }
+    ]
+   },
+   {
+    "name": "scv_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.025,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     -3.1,
+     4.7498,
+     -0.7498
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "scv_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "scvLbl",
+     "size": [
+      0.975,
+      0.13
+     ]
+    },
+    "offset": [
+     -3.1,
+     4.7498,
+     -0.7298
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "scv_pctb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.9,
+      0.2,
+      0.03
+     ]
+    },
+    "offset": [
+     -3.1,
+     4.5098,
+     -0.7498
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "scv_pct",
+    "shape": {
+     "kind": "label",
+     "textFrom": "scv",
+     "size": [
+      0.85,
+      0.14
+     ]
+    },
+    "offset": [
+     -3.1,
+     4.5098,
+     -0.7298
+    ],
+    "color": [
+     1,
+     0.75,
+     0.2
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "xv_lp",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.07,
+     "height": 0.02
+    },
+    "offset": [
+     -5.35,
+     5.57,
+     -0.73
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "steam",
+      "emissive": [
+       0.1,
+       1,
+       0.2
+      ],
+      "offColor": [
+       0.02,
+       0.18,
+       0.04
+      ]
+     }
+    ]
+   },
+   {
+    "name": "xv_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     -4.875,
+     5.57,
+     -0.75
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "xv_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "xvLbl",
+     "size": [
+      0.45,
+      0.13
+     ]
+    },
+    "offset": [
+     -4.875,
+     5.57,
+     -0.73
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "hdr_bd",
+    "shape": {
+     "kind": "box",
+     "size": [
+      2.0,
+      0.24,
+      0.04
+     ]
+    },
+    "offset": [
+     -6.7,
+     5.15,
+     -0.8
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "hdr_rd",
+    "shape": {
+     "kind": "label",
+     "textFrom": "hdrTxt",
+     "size": [
+      1.9,
+      0.17
+     ]
+    },
+    "offset": [
+     -6.7,
+     5.15,
+     -0.775
+    ],
+    "color": [
+     1,
+     0.75,
+     0.2
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "web6",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "web6_s",
+    "shape": {
+     "kind": "box",
+     "size": [
+      3.1,
+      0.012,
+      2.6
+     ]
+    },
+    "offset": [
+     11.35,
+     1.9,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "parent": "web6",
+    "rotation": [
+     0,
+     0,
+     0.0
+    ],
+    "roughness": 0.9,
+    "metalness": 0.0
+   },
+   {
+    "name": "st_reel1",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     9.7,
+     1.911,
+     0
+    ],
+    "parent": "web6"
+   },
+   {
+    "name": "st_reel1_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.08,
+      0.006,
+      2.5
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.55,
+     0.65,
+     0.72
+    ],
+    "collision": "none",
+    "parent": "st_reel1"
+   },
+   {
+    "name": "st_reel2",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     9.7,
+     1.911,
+     0
+    ],
+    "parent": "web6"
+   },
+   {
+    "name": "st_reel2_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.08,
+      0.006,
+      2.5
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.55,
+     0.65,
+     0.72
+    ],
+    "collision": "none",
+    "parent": "st_reel2"
+   },
+   {
+    "name": "fr_top",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.36,
+      0.3,
+      4.2
+     ]
+    },
+    "offset": [
+     11.4,
+     2.6,
+     0
+    ],
+    "color": [
+     0.12,
+     0.42,
+     0.75
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "fr_bot",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.36,
+      0.3,
+      4.2
+     ]
+    },
+    "offset": [
+     11.4,
+     1.2,
+     0
+    ],
+    "color": [
+     0.12,
+     0.42,
+     0.75
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "fr_f",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.36,
+      2.75,
+      0.3
+     ]
+    },
+    "offset": [
+     11.4,
+     1.375,
+     2.1
+    ],
+    "color": [
+     0.12,
+     0.42,
+     0.75
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "fr_b",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.36,
+      2.75,
+      0.3
+     ]
+    },
+    "offset": [
+     11.4,
+     1.375,
+     -2.1
+    ],
+    "color": [
+     0.12,
+     0.42,
+     0.75
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "head",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     11.4,
+     0,
+     1.5
+    ]
+   },
+   {
+    "name": "head_up",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      0.36,
+      0.4
+     ]
+    },
+    "offset": [
+     0,
+     2.2,
+     0
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "head"
+   },
+   {
+    "name": "head_lo",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      0.3,
+      0.4
+     ]
+    },
+    "offset": [
+     0,
+     1.6,
+     0
+    ],
+    "color": [
+     0.98,
+     0.8,
+     0.1
+    ],
+    "collision": "none",
+    "parent": "head"
+   },
+   {
+    "name": "head_beam",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.05,
+      0.3,
+      0.05
+     ]
+    },
+    "offset": [
+     0,
+     1.88,
+     0
+    ],
+    "color": [
+     1,
+     0.2,
+     0.15
+    ],
+    "collision": "none",
+    "parent": "head"
+   },
+   {
+    "name": "qt_l",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.08,
+      1.0,
+      0.08
+     ]
+    },
+    "offset": [
+     11.3,
+     3.1,
+     2.05
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "qt_bd",
+    "shape": {
+     "kind": "box",
+     "size": [
+      3.1,
+      1.5,
+      0.06
+     ]
+    },
+    "offset": [
+     11.4,
+     3.87,
+     2.1
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "qt_nm",
+    "shape": {
+     "kind": "label",
+     "textParam": "qtLbl",
+     "size": [
+      2.4,
+      0.2
+     ]
+    },
+    "offset": [
+     11.25,
+     4.47,
+     2.14
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "qt_new",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.08,
+     "height": 0.02
+    },
+    "offset": [
+     12.75,
+     4.47,
+     2.14
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "posted",
+      "emissive": [
+       0.2,
+       0.6,
+       1
+      ],
+      "offColor": [
+       0.03,
+       0.08,
+       0.2
+      ]
+     }
+    ]
+   },
+   {
+    "name": "qt_bw",
+    "shape": {
+     "kind": "label",
+     "textParam": "bwLbl",
+     "size": [
+      1.3,
+      0.15
+     ]
+    },
+    "offset": [
+     10.63,
+     4.2,
+     2.14
+    ],
+    "color": [
+     0.7,
+     0.8,
+     0.9
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "qt_mo",
+    "shape": {
+     "kind": "label",
+     "textParam": "moLbl",
+     "size": [
+      1.3,
+      0.15
+     ]
+    },
+    "offset": [
+     12.17,
+     4.2,
+     2.14
+    ],
+    "color": [
+     0.7,
+     0.8,
+     0.9
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "qt_gb",
+    "shape": {
+     "kind": "label",
+     "textFrom": "gBw",
+     "size": [
+      1.45,
+      0.17
+     ]
+    },
+    "offset": [
+     10.63,
+     3.92,
+     2.14
+    ],
+    "color": [
+     1,
+     0.75,
+     0.2
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "qt_gm",
+    "shape": {
+     "kind": "label",
+     "textFrom": "gMo",
+     "size": [
+      1.45,
+      0.17
+     ]
+    },
+    "offset": [
+     12.17,
+     3.92,
+     2.14
+    ],
+    "color": [
+     1,
+     0.75,
+     0.2
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "qt_tb",
+    "shape": {
+     "kind": "label",
+     "textFrom": "tBw",
+     "size": [
+      1.45,
+      0.17
+     ]
+    },
+    "offset": [
+     10.63,
+     3.65,
+     2.14
+    ],
+    "color": [
+     0.3,
+     1,
+     0.45
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "qt_tm",
+    "shape": {
+     "kind": "label",
+     "textFrom": "tMo",
+     "size": [
+      1.45,
+      0.17
+     ]
+    },
+    "offset": [
+     12.17,
+     3.65,
+     2.14
+    ],
+    "color": [
+     0.3,
+     1,
+     0.45
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "qt_sim",
+    "shape": {
+     "kind": "label",
+     "textFrom": "simTxt",
+     "size": [
+      2.2,
+      0.15
+     ]
+    },
+    "offset": [
+     11.4,
+     3.35,
+     2.14
+    ],
+    "color": [
+     0.7,
+     0.8,
+     0.9
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "sheet_lp",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.07,
+     "height": 0.02
+    },
+    "offset": [
+     10.2,
+     1.1,
+     1.52
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "sheet",
+      "emissive": [
+       0.1,
+       1,
+       0.2
+      ],
+      "offColor": [
+       0.02,
+       0.18,
+       0.04
+      ]
+     }
+    ]
+   },
+   {
+    "name": "sheet_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     10.6375,
+     1.1,
+     1.5
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "sheet_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "sheetLbl",
+     "size": [
+      0.45,
+      0.13
+     ]
+    },
+    "offset": [
+     10.6375,
+     1.1,
+     1.52
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "brk_lp",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.07,
+     "height": 0.02
+    },
+    "offset": [
+     10.2,
+     0.8,
+     1.52
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "brk",
+      "emissive": [
+       1,
+       0.12,
+       0.08
+      ],
+      "offColor": [
+       0.2,
+       0.03,
+       0.02
+      ]
+     }
+    ]
+   },
+   {
+    "name": "brk_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     10.6375,
+     0.8,
+     1.5
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "brk_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "brkLbl",
+     "size": [
+      0.45,
+      0.13
+     ]
+    },
+    "offset": [
+     10.6375,
+     0.8,
+     1.52
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "roReel",
+    "shape": {
+     "kind": "frame"
+    },
+    "offset": [
+     12.9,
+     1.3,
+     0
+    ]
+   },
+   {
+    "name": "roReel_b",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.6,
+     "height": 2.6
+    },
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "color": [
+     0.96,
+     0.95,
+     0.9
+    ],
+    "collision": "none",
+    "metalness": 0.4,
+    "roughness": 0.5,
+    "parent": "roReel",
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "roReel_m",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.02,
+      0.096,
+      0.02
+     ]
+    },
+    "offset": [
+     0,
+     0,
+     1.312
+    ],
+    "color": [
+     0.35,
+     0.25,
+     0.15
+    ],
+    "collision": "none",
+    "parent": "roReel"
+   },
+   {
+    "name": "reel_stb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      1.25,
+      0.14
+     ]
+    },
+    "offset": [
+     12.9,
+     0.625,
+     -1.52
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "reel_stf",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      1.25,
+      0.14
+     ]
+    },
+    "offset": [
+     12.9,
+     0.625,
+     1.52
+    ],
+    "color": [
+     0.24,
+     0.42,
+     0.4
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "reel_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     13.0,
+     0.3,
+     1.62
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "reel_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "reelLbl",
+     "size": [
+      0.45,
+      0.13
+     ]
+    },
+    "offset": [
+     13.0,
+     0.3,
+     1.64
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "drv",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.0,
+      1.7,
+      0.6
+     ]
+    },
+    "offset": [
+     14.4,
+     0.85,
+     -1.0
+    ],
+    "color": [
+     0.35,
+     0.36,
+     0.38
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "m401_lp",
+    "shape": {
+     "kind": "cylinder",
+     "radius": 0.07,
+     "height": 0.02
+    },
+    "offset": [
+     14.1,
+     1.5,
+     -0.67
+    ],
+    "rotation": [
+     1.5708,
+     0,
+     0
+    ],
+    "collision": "none",
+    "lamps": [
+     {
+      "name": "drive",
+      "emissive": [
+       0.1,
+       1,
+       0.2
+      ],
+      "offColor": [
+       0.02,
+       0.18,
+       0.04
+      ]
+     }
+    ]
+   },
+   {
+    "name": "m401_tb",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.5,
+      0.18,
+      0.03
+     ]
+    },
+    "offset": [
+     14.5375,
+     1.5,
+     -0.69
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "m401_tl",
+    "shape": {
+     "kind": "label",
+     "textParam": "m401Lbl",
+     "size": [
+      0.45,
+      0.13
+     ]
+    },
+    "offset": [
+     14.5375,
+     1.5,
+     -0.67
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "spd_bd",
+    "shape": {
+     "kind": "box",
+     "size": [
+      1.3,
+      0.24,
+      0.04
+     ]
+    },
+    "offset": [
+     14.4,
+     1.9,
+     -0.9
+    ],
+    "color": [
+     0.12,
+     0.13,
+     0.15
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "spd_rd",
+    "shape": {
+     "kind": "label",
+     "textFrom": "spdTxt",
+     "size": [
+      1.2,
+      0.17
+     ]
+    },
+    "offset": [
+     14.4,
+     1.9,
+     -0.875
+    ],
+    "color": [
+     1,
+     0.75,
+     0.2
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "sign_l",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.1,
+      3.0,
+      0.1
+     ]
+    },
+    "offset": [
+     -11.6,
+     1.5,
+     -2.3
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "sign_r",
+    "shape": {
+     "kind": "box",
+     "size": [
+      0.1,
+      3.0,
+      0.1
+     ]
+    },
+    "offset": [
+     -7.0,
+     1.5,
+     -2.3
+    ],
+    "color": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "sign",
+    "shape": {
+     "kind": "box",
+     "size": [
+      6.0,
+      0.55,
+      0.06
+     ]
+    },
+    "offset": [
+     -9.3,
+     3.2,
+     -2.3
+    ],
+    "color": [
+     0.08,
+     0.25,
+     0.45
+    ],
+    "collision": "none"
+   },
+   {
+    "name": "sign_pl",
+    "shape": {
+     "kind": "label",
+     "textParam": "title",
+     "size": [
+      5.8,
+      0.28
+     ]
+    },
+    "offset": [
+     -9.3,
+     3.2,
+     -2.26
+    ],
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "collision": "none"
+   }
+  ],
+  "joints": [
+   {
+    "name": "roPump",
+    "link": "roPump",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "ncv",
+    "link": "ncv",
+    "type": "prismatic",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": 0,
+    "max": 0.12
+   },
+   {
+    "name": "roWire1",
+    "link": "roWire1",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roWire2",
+    "link": "roWire2",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "web1",
+    "link": "web1",
+    "type": "prismatic",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": -4.0,
+    "max": 0
+   },
+   {
+    "name": "st_wire1",
+    "link": "st_wire1",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 5.6
+   },
+   {
+    "name": "st_wire2",
+    "link": "st_wire2",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 5.6
+   },
+   {
+    "name": "roPress1",
+    "link": "roPress1",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roPress2",
+    "link": "roPress2",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roPress3",
+    "link": "roPress3",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roPress4",
+    "link": "roPress4",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "web2",
+    "link": "web2",
+    "type": "prismatic",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": -4.0,
+    "max": 0
+   },
+   {
+    "name": "st_press1",
+    "link": "st_press1",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 3.0
+   },
+   {
+    "name": "st_press2",
+    "link": "st_press2",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 3.0
+   },
+   {
+    "name": "roDry1",
+    "link": "roDry1",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry2",
+    "link": "roDry2",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry3",
+    "link": "roDry3",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry4",
+    "link": "roDry4",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry5",
+    "link": "roDry5",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry6",
+    "link": "roDry6",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry7",
+    "link": "roDry7",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry8",
+    "link": "roDry8",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry9",
+    "link": "roDry9",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry10",
+    "link": "roDry10",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry11",
+    "link": "roDry11",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry12",
+    "link": "roDry12",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry13",
+    "link": "roDry13",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry14",
+    "link": "roDry14",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry15",
+    "link": "roDry15",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "roDry16",
+    "link": "roDry16",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   },
+   {
+    "name": "web3",
+    "link": "web3",
+    "type": "prismatic",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": -4.0,
+    "max": 0
+   },
+   {
+    "name": "web4",
+    "link": "web4",
+    "type": "prismatic",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": -4.0,
+    "max": 0
+   },
+   {
+    "name": "web5",
+    "link": "web5",
+    "type": "prismatic",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": -4.0,
+    "max": 0
+   },
+   {
+    "name": "st_dryA1",
+    "link": "st_dryA1",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 3.3
+   },
+   {
+    "name": "st_dryA2",
+    "link": "st_dryA2",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 3.3
+   },
+   {
+    "name": "st_dryB1",
+    "link": "st_dryB1",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 6.7
+   },
+   {
+    "name": "st_dryB2",
+    "link": "st_dryB2",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 6.7
+   },
+   {
+    "name": "st_dryC1",
+    "link": "st_dryC1",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 3.3
+   },
+   {
+    "name": "st_dryC2",
+    "link": "st_dryC2",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 3.3
+   },
+   {
+    "name": "plume1",
+    "link": "plume1",
+    "type": "prismatic",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": 0,
+    "max": 2.0
+   },
+   {
+    "name": "plume2",
+    "link": "plume2",
+    "type": "prismatic",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": 0,
+    "max": 2.0
+   },
+   {
+    "name": "plume3",
+    "link": "plume3",
+    "type": "prismatic",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": 0,
+    "max": 2.0
+   },
+   {
+    "name": "scv",
+    "link": "scv",
+    "type": "prismatic",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": 0,
+    "max": 0.12
+   },
+   {
+    "name": "web6",
+    "link": "web6",
+    "type": "prismatic",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": -4.0,
+    "max": 0
+   },
+   {
+    "name": "st_reel1",
+    "link": "st_reel1",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 3.2
+   },
+   {
+    "name": "st_reel2",
+    "link": "st_reel2",
+    "type": "prismatic",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 3.2
+   },
+   {
+    "name": "head",
+    "link": "head",
+    "type": "prismatic",
+    "axis": [
+     0,
+     0,
+     -1
+    ],
+    "min": 0,
+    "max": 3.0
+   },
+   {
+    "name": "roReel",
+    "link": "roReel",
+    "type": "revolute",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "min": -3.1416,
+    "max": 3.1416
+   }
+  ],
+  "bounds": {
+   "length": 34.5,
+   "width": 6.0,
+   "top": 7.6,
+   "centerX": -2.2
+  }
+ },
+ "sdk": {
+  "level": 15,
+  "of": "v2:24220:1an25iuxhmt"
+ }
+}

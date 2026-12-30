@@ -1,0 +1,177 @@
+(* Compressor Station 410.
+
+   Two rhythms. Sequence and control run every 100 ms, as one chain: station, lead/lag, load, unit 1, unit 2, panel.
+   Protection runs every 50 ms and whenever an input changes, on events of its own: an E-stop reaches the valves
+   without waiting for a scan, and without running a PID an extra time. *)
+APPLICATION CompressorStation
+FBS
+  boot : E_RESTART;
+  scan : E_CYCLE(DT := T#100ms);   // sequence and control
+  fast : E_CYCLE(DT := T#50ms);    // protection
+  panel : READ_PanelIn;
+  yard : READ_YardIn;
+  stationSp : READ_StationSP;
+  loadSp : READ_LoadSP;
+  leadLagSp : READ_LeadLagSP;
+  unitSp : READ_UnitSP;
+  ascSp : READ_AscSP;
+  in1 : READ_UnitIn(PREFIX := 'U1_');
+  in2 : READ_UnitIn(PREFIX := 'U2_');
+  mode1 : READ_UnitMode(PREFIX := 'U1_');
+  mode2 : READ_UnitMode(PREFIX := 'U2_');
+  buttons : Buttons;
+  station : Station;
+  fillTmr : E_DELAY(DT := T#60s);   // the yard must pressurize within this
+  esd : StationProtection;
+  aux : Auxiliaries;
+  leadLag : LeadLag;
+  load : LoadControl;
+  unit1 : CompressorUnit;
+  unit2 : CompressorUnit;
+  display : PanelDisplay;
+  spStep : SetpointStep;
+  spOut : WRITE_REAL(POINT := 'DischargeSP');
+  valves : WRITE_StationCmd;
+  auxOut : WRITE_AuxCmd;
+  cmd1 : WRITE_UnitCmd(PREFIX := 'U1_');
+  cmd2 : WRITE_UnitCmd(PREFIX := 'U2_');
+  out1 : WRITE_UnitOut(PREFIX := 'U1_');
+  out2 : WRITE_UnitOut(PREFIX := 'U2_');
+  panelOut : WRITE_PanelOut;
+END_FBS
+EVENT_CONNECTIONS
+  boot.COLD TO scan.START;
+  boot.COLD TO fast.START;
+
+  // every 100 ms, in this order
+  scan.EO TO station.REQ;
+  scan.EO TO leadLag.REQ;
+  scan.EO TO load.REQ;
+  load.CNF TO unit1.REQ;
+  unit1.CNF TO unit2.REQ;
+  unit1.CNF TO out1.REQ;
+  unit2.CNF TO display.REQ;
+  unit2.CNF TO out2.REQ;
+  display.CNF TO panelOut.REQ;
+
+  // protection: every 50 ms, and at once when an input changes
+  fast.EO TO esd.REQ;
+  panel.IND TO esd.REQ;
+  yard.IND TO esd.REQ;
+  station.CHG TO esd.REQ;
+  esd.CNF TO valves.REQ;
+  esd.CNF TO station.REQ;
+  esd.CNF TO unit1.PROT;
+  esd.CNF TO unit2.PROT;
+  esd.CNF TO aux.REQ;
+  aux.CNF TO auxOut.REQ;
+  in1.IND TO unit1.PROT;
+  in2.IND TO unit2.PROT;
+  unit1.CMDS TO cmd1.REQ;
+  unit2.CMDS TO cmd2.REQ;
+
+  // the panel's buttons
+  panel.IND TO buttons.IND;
+  buttons.START TO station.START;
+  buttons.RESET TO esd.RESET;      // first: a unit can't reset while the ESD is latched
+  buttons.RESET TO unit1.RESET;
+  buttons.RESET TO unit2.RESET;
+  buttons.SP_UP TO spStep.UP;
+  buttons.SP_DOWN TO spStep.DOWN;
+  spStep.CHG TO spOut.REQ;
+
+  station.FILLING TO fillTmr.START;
+  station.FILLED TO fillTmr.STOP;
+  fillTmr.EO TO station.TIMEOUT;
+END_CONNECTIONS
+DATA_CONNECTIONS
+  panel.OUT TO buttons.Panel;
+
+  panel.OUT TO station.Panel;
+  yard.OUT TO station.Yard;
+  stationSp.OUT TO station.SP;
+  esd.ESD TO station.ESD;
+  unit1.Loaded TO station.Loaded1;
+  unit1.Done TO station.Done1;
+  unit2.Loaded TO station.Loaded2;
+  unit2.Done TO station.Done2;
+
+  panel.OUT TO esd.Panel;
+  yard.OUT TO esd.Yard;
+  stationSp.OUT TO esd.SP;
+  station.WantSV TO esd.WantSV;
+  station.WantDV TO esd.WantDV;
+  station.WantBypassShut TO esd.WantBypassShut;
+  esd.Cmd TO valves.IN;
+
+  yard.OUT TO aux.Yard;
+  stationSp.OUT TO aux.SP;
+  aux.Cmd TO auxOut.IN;
+
+  panel.OUT TO leadLag.Panel;
+  yard.OUT TO leadLag.Yard;
+  leadLagSp.OUT TO leadLag.SP;
+  station.Ready TO leadLag.Ready;
+  station.Online TO leadLag.Online;
+  station.MayRun TO leadLag.MayRun;
+  load.Load TO leadLag.Load;
+  unit1.Loaded TO leadLag.Loaded1;
+  unit1.Done TO leadLag.Done1;
+  unit1.Available TO leadLag.Available1;
+  unit2.Loaded TO leadLag.Loaded2;
+  unit2.Done TO leadLag.Done2;
+  unit2.Available TO leadLag.Available2;
+
+  station.Online TO load.Online;
+  yard.OUT TO load.Yard;
+  loadSp.OUT TO load.SP;
+
+  in1.OUT TO unit1.In;
+  yard.OUT TO unit1.Yard;
+  unitSp.OUT TO unit1.SP;
+  ascSp.OUT TO unit1.Asc;
+  mode1.OUT TO unit1.Mode;
+  leadLag.Start1 TO unit1.Start;
+  leadLag.Stop1 TO unit1.Stop;
+  station.Ready TO unit1.StationReady;
+  load.LoadSpeed TO unit1.LoadSpeed;
+  load.CapacityRecycle TO unit1.CapacityRecycle;
+  esd.Trips TO unit1.Trips;
+  unit1.Cmd TO cmd1.IN;
+  unit1.Out TO out1.IN;
+
+  in2.OUT TO unit2.In;
+  yard.OUT TO unit2.Yard;
+  unitSp.OUT TO unit2.SP;
+  ascSp.OUT TO unit2.Asc;
+  mode2.OUT TO unit2.Mode;
+  leadLag.Start2 TO unit2.Start;
+  leadLag.Stop2 TO unit2.Stop;
+  station.Ready TO unit2.StationReady;
+  load.LoadSpeed TO unit2.LoadSpeed;
+  load.CapacityRecycle TO unit2.CapacityRecycle;
+  esd.Trips TO unit2.Trips;
+  unit2.Cmd TO cmd2.IN;
+  unit2.Out TO out2.IN;
+
+  panel.OUT TO display.Panel;
+  yard.OUT TO display.Yard;
+  loadSp.OUT TO display.SP;
+  station.State TO display.State;
+  station.Online TO display.Online;
+  station.StartFail TO display.StartFail;
+  esd.ESD TO display.ESD;
+  esd.ScrubberHighAlm TO display.ScrubberHighAlm;
+  esd.DischargeHighAlm TO display.DischargeHighAlm;
+  esd.DischTempAlm TO display.DischTempAlm;
+  load.SuctionOverride TO display.SuctionOverride;
+  unit1.Alarm TO display.Alarm1;
+  unit1.Trip TO display.Trip1;
+  unit2.Alarm TO display.Alarm2;
+  unit2.Trip TO display.Trip2;
+  display.Out TO panelOut.IN;
+
+  loadSp.OUT TO spStep.SP;
+  spStep.OUT TO spOut.IN;
+END_CONNECTIONS
+END_APPLICATION

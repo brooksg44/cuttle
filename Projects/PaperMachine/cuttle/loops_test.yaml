@@ -1,0 +1,109 @@
+# The quality loops, with the machine's signals set by hand. Each test puts the machine on the line-up first (3 s), so the
+# whole program is running. At 1x, a second here is a second of papermaking.
+# WeightSP 80, MoistSP 5.5, WIC 0.32 / 70 s, MIC 18 / 90 s.
+tests:
+  - name: a loop acts once per posted pass and holds in between
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true,
+                 ZT403_ThreadPct: 100.0, ST401_Speed: 1000.0, PT300_Header: 550.0, PT301_Dryer: 306.0, SimSpeedSP: 1, QT401_ScanCount: 5, QT401_BasisWeight: 80.0, QT401_Moisture: 5.5, ProdAuto: false }
+        send: [buttons.LINEUP]
+      - advance: 3s
+        expect: { seq.Step: 3, qcs.StockCmd: { near: 55.0, tol: 0.001 }, qcs.PressSP: { near: 306.0, tol: 0.001 }, qcs.StockAuto: true, qcs.PressAuto: true }
+      - given: { QT401_ScanCount: 6 }      # the first pass gives the loops their starting point
+        advance: 20s
+        expect: { qcs.StockCmd: { near: 55.0, tol: 0.001 } }
+      - given: { QT401_ScanCount: 7, QT401_BasisWeight: 78.0 }
+        advance: 1s
+        expect: { qcs.StockCmd: { near: 55.64, tol: 0.005 } }    # 0.32 x 2 = 0.64
+      - advance: 19s
+        expect: { qcs.StockCmd: { near: 55.64, tol: 0.005 } }    # same reading, no more action
+      - given: { QT401_ScanCount: 8 }
+        advance: 1s
+        expect: { qcs.StockCmd: { near: 55.823, tol: 0.005 } }   # and one integral step, 0.64 / 70 x 20
+  - name: a wet sheet asks for more steam pressure
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true,
+                 ZT403_ThreadPct: 100.0, ST401_Speed: 1000.0, PT300_Header: 550.0, PT301_Dryer: 306.0, SimSpeedSP: 1, QT401_ScanCount: 5, QT401_BasisWeight: 80.0, QT401_Moisture: 5.5, ProdAuto: false }
+        send: [buttons.LINEUP]
+      - advance: 3s
+      - given: { QT401_ScanCount: 6 }
+        advance: 20s
+      - given: { QT401_ScanCount: 7, QT401_Moisture: 6.5 }
+        advance: 1s
+        expect: { qcs.PressSP: { near: 324.0, tol: 0.05 }, qcs.StockCmd: { near: 55.0, tol: 0.001 }, alarms.MoistOffSpec: true }
+  - name: the first real reading does not kick the valve
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true,
+                 ZT403_ThreadPct: 100.0, ST401_Speed: 1000.0, PT300_Header: 550.0, PT301_Dryer: 306.0, SimSpeedSP: 1, QT401_ScanCount: 0, QT401_BasisWeight: 0.0, QT401_Moisture: 0.0, ProdAuto: false }
+        send: [buttons.LINEUP]
+      - advance: 5s
+        expect: { qcs.sig.WIC_Active: true, qcs.StockCmd: { near: 55.0, tol: 0.001 }, qcs.PressSP: { near: 306.0, tol: 0.001 } }
+      - given: { QT401_ScanCount: 1, QT401_BasisWeight: 80.0, QT401_Moisture: 5.5 }
+        advance: 1s
+        expect: { qcs.StockCmd: { near: 55.0, tol: 0.001 }, qcs.PressSP: { near: 306.0, tol: 0.001 } }
+  - name: the decoupler moves steam with stock, and switching it on is bumpless
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true,
+                 ZT403_ThreadPct: 100.0, ST401_Speed: 1000.0, PT300_Header: 550.0, PT301_Dryer: 306.0, SimSpeedSP: 1, QT401_ScanCount: 5, QT401_BasisWeight: 80.0, QT401_Moisture: 5.5, ProdAuto: false }
+        send: [buttons.LINEUP]
+      - advance: 3s
+      - given: { QcsAuto: false }
+        advance: 500ms
+      - given: { StockManual: 60.0, PressManual: 330.0 }
+        advance: 500ms
+      - given: { QcsAuto: true }
+        advance: 1s
+        expect: { qcs.StockCmd: { near: 60.0, tol: 0.001 }, qcs.PressSP: { near: 330.0, tol: 0.001 }, qcs.sig.WIC_Active: true, qcs.sig.MIC_Active: true }
+      - given: { QT401_ScanCount: 6 }
+        advance: 2s
+      - given: { Decouple: true }
+        advance: 2s
+        expect: { qcs.StockCmd: { near: 60.0, tol: 0.01 }, qcs.PressSP: { near: 330.0, tol: 0.05 } }
+      - given: { QT401_ScanCount: 7 }
+        advance: 2s
+        expect: { qcs.StockCmd: { near: 60.0, tol: 0.01 }, qcs.PressSP: { near: 330.0, tol: 0.05 } }
+      - given: { QT401_ScanCount: 8, QT401_BasisWeight: 78.0 }
+        advance: 1s
+        expect: { qcs.StockCmd: { near: 60.64, tol: 0.01 }, qcs.PressSP: { near: 339.28, tol: 0.1 } }   # 0.64 % of stock, and 14.5 x 0.64 kPa
+  - name: swapping the pairing is bumpless too
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true,
+                 ZT403_ThreadPct: 100.0, ST401_Speed: 1000.0, PT300_Header: 550.0, PT301_Dryer: 306.0, SimSpeedSP: 1, QT401_ScanCount: 5, QT401_BasisWeight: 80.0, QT401_Moisture: 5.5, ProdAuto: false, Decouple: true }
+        send: [buttons.LINEUP]
+      - advance: 3s
+      - given: { QcsAuto: false }
+        advance: 500ms
+      - given: { StockManual: 60.0, PressManual: 330.0 }
+        advance: 500ms
+      - given: { QcsAuto: true }
+        advance: 1s
+        expect: { qcs.StockCmd: { near: 60.0, tol: 0.001 }, qcs.PressSP: { near: 330.0, tol: 0.001 }, qcs.sig.WIC_Active: true, qcs.sig.MIC_Active: true }
+      - given: { QT401_ScanCount: 6 }
+        advance: 2s
+      - given: { SwapPairing: true }
+        advance: 2s
+        expect: { qcs.StockCmd: { near: 60.0, tol: 0.01 }, qcs.PressSP: { near: 330.0, tol: 0.05 }, qcs.sig.WICS_Active: true, qcs.sig.WIC_Active: false }
+  - name: the steam valve on its limit does not wind up
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true,
+                 ZT403_ThreadPct: 100.0, ST401_Speed: 1000.0, PT300_Header: 550.0, PT301_Dryer: 306.0, SimSpeedSP: 1, QT401_ScanCount: 5, QT401_BasisWeight: 80.0, QT401_Moisture: 5.5, QcsAuto: false }
+        send: [buttons.LINEUP]
+      - advance: 3s
+      - given: { PT301_Dryer: 6.0 }
+        advance: 120s
+        expect: { SCV301_Cmd: { near: 100.0, tol: 0.01 }, alarms.SteamAtLimit: true }
+      - given: { PT301_Dryer: 326.0 }      # 20 kPa over: it must leave the limit at once, by 0.45 x 20 = 9 %
+        advance: 2s
+        expect: { SCV301_Cmd: { ge: 85.0, le: 91.1 } }
+  - name: production moves the speed only behind the weight loop on a full web
+    steps:
+      - given: { PB_Stop_NC: true, PB_EStop_NC: true, M401_Running: true, P101_Running: true, XS402_SheetAtReel: true, ZS403_Threaded: true,
+                 ZT403_ThreadPct: 100.0, ST401_Speed: 1000.0, PT300_Header: 550.0, PT301_Dryer: 306.0, SimSpeedSP: 1, QT401_ScanCount: 5, QT401_BasisWeight: 80.0, QT401_Moisture: 5.5 }
+        send: [buttons.LINEUP]
+      - advance: 3s
+      - given: { ST401_Speed: 900.0 }
+        advance: 20s
+        expect: { qcs.sig.SIC_Active: true, qcs.SpeedCmd: { gt: 1000.5 }, qcs.Production: { near: 34.56, tol: 0.01 } }
+      - given: { WIC_Auto: false }
+        advance: 1s
+        expect: { qcs.sig.SIC_Active: false, qcs.SpeedCmd: { gt: 1000.5 } }
