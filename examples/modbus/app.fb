@@ -1,0 +1,72 @@
+(* Pumps down from HI to LO. A fault, STOP or a lost device stops the pump,
+   and only START lets it run again *)
+FUNCTION_BLOCK PumpCtl
+EVENT_INPUT
+  START WITH OK, FAULT, LEVEL, HI, LO;
+  STOP;
+  REQ WITH OK, FAULT, LEVEL, HI, LO;
+END_EVENT
+EVENT_OUTPUT
+  CNF WITH RUN;
+END_EVENT
+VAR_INPUT
+  OK : BOOL;
+  FAULT : BOOL;
+  LEVEL : REAL;
+  HI : REAL;
+  LO : REAL;
+END_VAR
+VAR_OUTPUT
+  RUN : BOOL;
+END_VAR
+EC_STATES
+  OFF;
+  STOPPED : Halt -> CNF;
+  READY   : Halt -> CNF;
+  PUMPING : Go -> CNF;
+END_STATES
+EC_TRANSITIONS
+  OFF     TO READY   := START [OK AND NOT FAULT];
+  STOPPED TO READY   := START [OK AND NOT FAULT];
+  READY   TO STOPPED := STOP;
+  READY   TO STOPPED := [FAULT OR NOT OK];
+  READY   TO PUMPING := [LEVEL >= HI AND HI > LO];
+  PUMPING TO STOPPED := STOP;
+  PUMPING TO STOPPED := [FAULT OR NOT OK];
+  PUMPING TO READY   := [LEVEL <= LO OR HI <= LO];
+END_TRANSITIONS
+ALGORITHM Go IN ST:
+  RUN := TRUE;
+END_ALGORITHM
+ALGORITHM Halt IN ST:
+  RUN := FALSE;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+APPLICATION Main
+FBS
+  online : READ_BOOL(POINT := 'rtu__Online');   // provided for every source
+  fault  : READ_BOOL(POINT := 'PumpFault');
+  level  : READ_REAL(POINT := 'Level');
+  highSP : READ_REAL(POINT := 'HighSP');
+  lowSP  : READ_REAL(POINT := 'LowSP');
+  ctl    : PumpCtl;
+  pump   : WRITE_BOOL(POINT := 'PumpRun');
+END_FBS
+EVENT_CONNECTIONS
+  online.IND TO ctl.REQ;
+  fault.IND  TO ctl.REQ;
+  level.IND  TO ctl.REQ;
+  highSP.IND TO ctl.REQ;
+  lowSP.IND  TO ctl.REQ;
+  ctl.CNF    TO pump.REQ;
+END_CONNECTIONS
+DATA_CONNECTIONS
+  online.OUT TO ctl.OK;
+  fault.OUT  TO ctl.FAULT;
+  level.OUT  TO ctl.LEVEL;
+  highSP.OUT TO ctl.HI;
+  lowSP.OUT  TO ctl.LO;
+  ctl.RUN    TO pump.IN;
+END_CONNECTIONS
+END_APPLICATION

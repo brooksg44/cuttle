@@ -3,5 +3,5 @@ package examples
 
 import "embed"
 
-//go:embed tank minimal
+//go:embed tank minimal modbus
 var FS embed.FS

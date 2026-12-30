@@ -1,0 +1,13 @@
+# The register map, in nautilus's format: a nautilus project's file works here
+# as it is. Addresses are 0-based: what a datasheet calls 40001 is holding 0.
+#
+# table:  holding, input (registers), coil, discrete (bits)
+# format: int16 uint16 int32 uint32 float32 float64 bool bit:N
+# writable: true makes an output. rewrite: 1s re-sends it, for devices with a
+# watchdog.
+sources:
+  - { id: rtu, host: 127.0.0.1, port: 5020, unitid: 1, timeout: 1s, retrymax: 5s }
+tags:
+  - { name: Level,     source: rtu, table: input,    address: 0, format: uint16, scale: 0.1 }
+  - { name: PumpFault, source: rtu, table: discrete, address: 0, format: bool }
+  - { name: PumpRun,   source: rtu, table: coil,     address: 0, format: bool, writable: true }

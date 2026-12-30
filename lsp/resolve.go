@@ -259,7 +259,7 @@ func point(st *state, name string) *target {
 		if strings.EqualFold(p.Name, name) {
 			h := code("%s : %s", p.Name, p.Type)
 			h += fmt.Sprintf("\n%s point on %s. %s", p.Role, p.Device, p.Desc)
-			return &target{st.proj.Find(p.Name, st.proj.Find("points", 1).Line), h}
+			return &target{st.proj.PointPos[compile.Key(p.Name)], h}
 		}
 	}
 	return nil

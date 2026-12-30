@@ -1,0 +1,28 @@
+# A pump on a Modbus TCP device: level in, pump command out.
+#
+#   cuttle check            validates the register map with no device in sight
+#   cuttle test             the logic, on a virtual clock, with no device
+#   cuttle run              connects to the device in modbus_manifest.yaml
+#   cuttle run -no-io       runs without it
+#
+# No hardware? nautilus can stand in for the device:
+#   naut modbus serve --manifest modbus_manifest.yaml --ramp
+name: modbus
+
+server:
+  addr: localhost:8499
+  events: [ctl.START, ctl.STOP]
+
+devices:
+  - name: PLC
+    driver:
+      type: modbus
+      manifest: modbus_manifest.yaml
+      scan-rate: 100ms
+    # The registers in modbus_manifest.yaml are points already. Declare one
+    # here only to add a unit, a description or an init value.
+    points:
+      - { name: Level,   role: input,    type: REAL, unit: "%", desc: "Tank level" }
+      - { name: PumpRun, role: output,   type: BOOL, init: false, desc: "Pump command; off whenever cuttle stops" }
+      - { name: HighSP,  role: setpoint, type: REAL, init: 80.0, unit: "%", desc: "Pump starts at" }
+      - { name: LowSP,   role: setpoint, type: REAL, init: 30.0, unit: "%", desc: "Pump stops at" }

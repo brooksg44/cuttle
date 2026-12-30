@@ -95,7 +95,7 @@ func send(t *testing.T, e *runtime.Engine, evs ...string) {
 }
 
 func TestExamples(t *testing.T) {
-	for _, n := range []string{"tank", "minimal"} {
+	for _, n := range []string{"tank", "minimal", "modbus"} {
 		sub, _ := fs.Sub(examples.FS, n)
 		p, err := project.Load(sub)
 		if err != nil {
@@ -472,7 +472,7 @@ END_APPLICATION`})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{}, 2)
 	go func() { e.Run(ctx); done <- struct{}{} }()
-	go func() { e.Drive(ctx, d, time.Millisecond, nil); done <- struct{}{} }()
+	go func() { e.Drive(ctx, d, "D", time.Millisecond, nil); done <- struct{}{} }()
 	last := false
 	eventually(t, "output follows input", func() bool {
 		for len(d.out) > 0 {

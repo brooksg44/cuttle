@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/brooksg44/cuttle/compile"
 	"github.com/brooksg44/cuttle/lang"
@@ -29,12 +30,13 @@ const (
 )
 
 type Point struct {
-	Name string `yaml:"name"`
-	Role string `yaml:"role"`
-	Type string `yaml:"type"`
-	Init any    `yaml:"init"`
-	Unit string `yaml:"unit"`
-	Desc string `yaml:"desc"`
+	Name string   `yaml:"name"`
+	Role string   `yaml:"role"`
+	Type string   `yaml:"type"`
+	Init any      `yaml:"init"`
+	Unit string   `yaml:"unit"`
+	Desc string   `yaml:"desc"`
+	pos  lang.Pos // set when a driver's manifest declares it
 }
 
 type Device struct {
@@ -43,6 +45,15 @@ type Device struct {
 	Server    string   `yaml:"server"` // its own HTTP address when run apart
 	Resources []string `yaml:"resources"`
 	Points    []Point  `yaml:"points"`
+	Driver    *Driver  `yaml:"driver"`
+}
+
+// Driver connects a device's points to the field. The keys are nautilus's.
+type Driver struct {
+	Type        string                   `yaml:"type"`     // modbus
+	Manifest    string                   `yaml:"manifest"` // the driver's own file, beside cuttle.yaml
+	ScanRate    time.Duration            `yaml:"scan-rate"`
+	ScanClasses map[string]time.Duration `yaml:"scan-classes"`
 }
 
 type Manifest struct {
@@ -71,6 +82,10 @@ type Project struct {
 	// Sources are the project's own .fb files.
 	Sources []compile.Source
 	raw     []string // manifest lines
+	// PointPos is where each point is declared, by lower-case name.
+	PointPos map[string]lang.Pos
+	Fields   []*Field
+	files    map[string][]string // driver manifests, as lines
 }
 
 // Err is the first error among the diagnostics, or nil.
@@ -90,7 +105,7 @@ func Load(fsys fs.FS) (*Project, error) {
 	if err != nil {
 		return nil, fmt.Errorf("no %s here: %w", ManifestName, err)
 	}
-	p := &Project{FS: fsys, place: map[string]runtime.Place{}}
+	p := &Project{FS: fsys, place: map[string]runtime.Place{}, PointPos: map[string]lang.Pos{}, files: map[string][]string{}}
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(&p.Manifest); err != nil && !errors.Is(err, io.EOF) {
@@ -133,9 +148,13 @@ func Load(fsys fs.FS) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
+	p.loadDrivers(func(name string, b []byte) {
+		fmt.Fprintf(sum, "\x00%s\x00%d\x00", name, len(b))
+		sum.Write(b)
+	})
 	p.Hash = hex.EncodeToString(sum.Sum(nil))
 	p.Result = compile.Compile(fbs, libs)
-	p.Diags = p.Result.Diags
+	p.Diags = append(p.Diags, p.Result.Diags...)
 	p.check()
 	return p, nil
 }
@@ -143,13 +162,17 @@ func Load(fsys fs.FS) (*Project, error) {
 // Find is the manifest position of the first whole-word use of word at or
 // after line from, outside comments; the top of the file if there is none.
 func (p *Project) Find(word string, from int) lang.Pos {
-	at := lang.Pos{File: ManifestName, Line: 1, Col: 1}
+	return find(ManifestName, p.raw, word, from)
+}
+
+func find(file string, lines []string, word string, from int) lang.Pos {
+	at := lang.Pos{File: file, Line: 1, Col: 1}
 	if word == "" {
 		return at
 	}
 	re := regexp.MustCompile(`(?i)(^|[^\w.])` + regexp.QuoteMeta(word) + `($|[^\w])`)
-	for i := max(0, from-1); i < len(p.raw); i++ {
-		line, _, _ := strings.Cut(p.raw[i], "#")
+	for i := max(0, from-1); i < len(lines); i++ {
+		line, _, _ := strings.Cut(lines[i], "#")
 		if m := re.FindStringSubmatchIndex(line); m != nil {
 			at.Line, at.Col = i+1, m[3]+1
 			return at
@@ -232,6 +255,10 @@ func (p *Project) check() {
 					continue
 				}
 			}
+			if x.pos.File == "" {
+				x.pos = p.Find(x.Name, p.Find("points", 1).Line)
+			}
+			p.PointPos[compile.Key(x.Name)] = x.pos
 			p.Points = append(p.Points, runtime.PointDef{Name: x.Name, Device: d.Name, Role: role, Type: t, Init: v, Unit: x.Unit, Desc: x.Desc})
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"runtime/debug"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -35,10 +37,10 @@ import (
 
 const usage = `cuttle develops and runs IEC 61499 projects.
 
-  cuttle new <dir> [-template tank|minimal]   scaffold a project
+  cuttle new <dir> [-template tank|minimal|modbus]   scaffold a project
   cuttle check [dir]                          compile and cross-check everything
   cuttle test [dir] [-run regexp] [-v]        *_test.yaml on a virtual clock
-  cuttle run [dir] [-device NAME] [-addr A]   run, with a live dashboard
+  cuttle run [dir] [-device NAME] [-no-io]    run, with a live dashboard
   cuttle build [dir] [-o file]                one self-contained controller binary
   cuttle graph [dir] [-type NAME]             Mermaid diagram of a network or ECC
   cuttle export [dir] [-o dir] [TYPE ...]     write .fbt XML (4diac and others)
@@ -143,10 +145,10 @@ func load(fsys fs.FS) (*project.Project, error) {
 
 func newCmd(args []string) error {
 	fl := flag.NewFlagSet("new", flag.ExitOnError)
-	tmpl := fl.String("template", "tank", "tank or minimal")
+	tmpl := fl.String("template", "tank", "tank, minimal or modbus")
 	pos := parse(fl, args)
 	if len(pos) != 1 {
-		return errors.New("usage: cuttle new <dir> [-template tank|minimal]")
+		return errors.New("usage: cuttle new <dir> [-template tank|minimal|modbus]")
 	}
 	dir, name := pos[0], filepath.Base(filepath.Clean(pos[0]))
 	if !regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`).MatchString(name) {
@@ -157,7 +159,7 @@ func newCmd(args []string) error {
 		return err
 	}
 	if _, err := fs.Stat(src, project.ManifestName); err != nil {
-		return fmt.Errorf("no template %q (tank, minimal)", *tmpl)
+		return fmt.Errorf("no template %q (tank, minimal, modbus)", *tmpl)
 	}
 	if es, err := os.ReadDir(dir); err == nil && len(es) > 0 {
 		return fmt.Errorf("%s exists and is not empty", dir)
@@ -201,6 +203,9 @@ func checkCmd(args []string) error {
 	}
 	fmt.Printf("ok: %s: %d blocks, %d event and %d data connections, %d device(s)\n",
 		p.App.Name, len(p.App.Insts), len(p.App.EConns), len(p.App.DConns), len(p.Manifest.Devices))
+	for _, f := range p.Fields {
+		fmt.Printf("    %s: modbus %s\n", f.Device, strings.Join(f.Sources, ", "))
+	}
 	return nil
 }
 
@@ -271,6 +276,7 @@ func runCmd(fsys fs.FS, args []string) error {
 	fl := flag.NewFlagSet("run", flag.ExitOnError)
 	device := fl.String("device", "", "run only this device, linked to the others over TCP")
 	addr := fl.String("addr", "", "HTTP address, overriding the manifest")
+	noIO := fl.Bool("no-io", false, "don't connect to field devices")
 	pos := parse(fl, args)
 	if fsys == nil {
 		dir, err := dirOf(pos)
@@ -327,7 +333,20 @@ func runCmd(fsys fs.FS, args []string) error {
 	if err != nil {
 		return err
 	}
-	opt := server.Options{Project: p, Engine: e, Token: os.Getenv("CUTTLE_TOKEN")}
+	var fields []*project.Connected
+	if !*noIO {
+		log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+		if fields, err = p.Connect(dev, log); err != nil {
+			return err
+		}
+	}
+	for _, f := range fields {
+		logf("device %s: modbus %s", f.Device, strings.Join(f.Sources, ", "))
+		if err := e.Prime(ctx, f, f.Device, 5*time.Second); err != nil {
+			logf("device %s: %v", f.Device, err)
+		}
+	}
+	opt := server.Options{Project: p, Engine: e, Token: os.Getenv("CUTTLE_TOKEN"), Fields: fields}
 	if self != nil {
 		opt.Links = func() map[string]any {
 			out := map[string]any{}
@@ -373,7 +392,17 @@ func runCmd(fsys fs.FS, args []string) error {
 		where = "device " + self.Name
 	}
 	fmt.Printf("cuttle · %s · %s · http://%s · Ctrl+C to stop\n", p.Manifest.Name, where, hl.Addr())
+	var io sync.WaitGroup
+	for _, f := range fields {
+		io.Add(1)
+		go func() {
+			defer io.Done()
+			e.Drive(ctx, f, f.Device, project.Period, func(err error) { logf("device %s: %v", f.Device, err) })
+			f.Stop()
+		}()
+	}
 	e.Run(ctx)
+	io.Wait() // the outputs are on their way to their init values
 	sd, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	srv.Shutdown(sd)
