@@ -130,6 +130,9 @@ type Source struct{ File, Text string }
 type Result struct {
 	Types map[string]*Type // by Key(name)
 	Diags []*lang.Error
+	// Broken is set when a file didn't parse. What it declares is missing, so
+	// complaints that a name is unknown are held back until it does.
+	Broken bool
 }
 
 // Err is the first error among the diagnostics, or nil. Warnings don't count.
@@ -166,6 +169,7 @@ func Compile(fbs, stLibs []Source) *Result {
 		ts, err := lang.Parse(s.File, s.Text)
 		if err != nil {
 			c.res.Diags = append(c.res.Diags, err.(*lang.Error))
+			c.res.Broken = true
 			continue
 		}
 		for _, t := range ts {
@@ -525,6 +529,7 @@ func (c *compiler) network(t *Type) {
 		decl := c.decls[Key(in.Type)]
 		var ty *Type
 		switch {
+		case decl == nil && c.res.Broken:
 		case decl == nil:
 			c.errorf(in.Pos, "%s has unknown type %s", in.Name, in.Type)
 		case decl.Kind == lang.Application:
@@ -654,7 +659,7 @@ func (c *compiler) network(t *Type) {
 		for _, e := range t.EConns {
 			hit = hit || e.Dst.Inst == i
 		}
-		if !hit && selfStarting[Key(in.Type.Name)] == false {
+		if !hit && !c.res.Broken && selfStarting[Key(in.Type.Name)] == false {
 			c.warnf(d.Instances[i].Pos, "%s receives no events, so it never runs", in.Name)
 		}
 	}

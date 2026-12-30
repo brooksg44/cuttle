@@ -124,6 +124,21 @@ Also `send: [inst.EVENT]`, `fault: "text"`, and the matchers `gt ge lt le near`.
 | `cuttle graph [-type T]` | Mermaid: a network, or a block's execution control chart |
 | `cuttle export` / `import` | IEC 61499-2 `.fbt` XML for basic and composite types |
 
+## VS Code
+
+[editors/vscode](editors/vscode) adds errors as you type, navigation,
+completion, live diagrams of networks and execution control charts, live values
+beside the source, and your tests in the Testing view. It isn't on the
+Marketplace; build and install it with:
+
+```sh
+cd editors/vscode && npm install && npm run package
+code --install-extension cuttle-iec61499.vsix
+```
+
+It claims `.fb` files only, so it sits alongside nautilus's extension. Other
+editors can use the same language server, `cuttle lsp`.
+
 ## API and safety
 
 `GET /api/state`, `/api/network`, `/api/stream` (SSE), `/healthz`.
@@ -146,13 +161,13 @@ A crash or power loss can't. This is not a safety system.
 lang/ parser   compile/ checks, ST   runtime/ engine, services, drivers
 stdlib/ blocks   project/ manifest   link/ device links   acceptance/ tests
 server/ API, dashboard   fbt/ XML   cmd/cuttle/ CLI   examples/ templates
+lsp/ language server   editors/vscode/ extension
 ```
 
 ## Not here yet
 
 Adapters, subapplications, simple function blocks, in-out variables, online
-reconfiguration, retained setpoints, field drivers from the manifest, and an
-editor extension. `.fbt` files round-trip through cuttle but haven't been tried
+reconfiguration, retained setpoints, and field drivers from the manifest. `.fbt` files round-trip through cuttle but haven't been tried
 in 4diac. No conformance to the standard is claimed.
 
 Apache-2.0.

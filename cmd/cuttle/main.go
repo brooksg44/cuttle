@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -26,6 +27,7 @@ import (
 	"github.com/brooksg44/cuttle/fbt"
 	"github.com/brooksg44/cuttle/lang"
 	"github.com/brooksg44/cuttle/link"
+	"github.com/brooksg44/cuttle/lsp"
 	"github.com/brooksg44/cuttle/project"
 	"github.com/brooksg44/cuttle/runtime"
 	"github.com/brooksg44/cuttle/server"
@@ -41,6 +43,7 @@ const usage = `cuttle develops and runs IEC 61499 projects.
   cuttle graph [dir] [-type NAME]             Mermaid diagram of a network or ECC
   cuttle export [dir] [-o dir] [TYPE ...]     write .fbt XML (4diac and others)
   cuttle import file.fbt ...                  print .fbt XML as cuttle source
+  cuttle lsp                                  language server on stdio (editors)
   cuttle version
 `
 
@@ -58,6 +61,7 @@ func main() {
 	cmds := map[string]func([]string) error{
 		"new": newCmd, "check": checkCmd, "test": testCmd, "build": buildCmd, "graph": graphCmd, "export": exportCmd, "import": importCmd,
 		"run":     func(a []string) error { return runCmd(nil, a) },
+		"lsp":     func([]string) error { return lsp.Serve(os.Stdin, os.Stdout) },
 		"version": func([]string) error { fmt.Println("cuttle", version()); return nil },
 		"help":    func([]string) error { fmt.Print(usage); return nil },
 	}
@@ -204,6 +208,7 @@ func testCmd(args []string) error {
 	fl := flag.NewFlagSet("test", flag.ExitOnError)
 	run := fl.String("run", "", "only tests whose name matches this regexp")
 	verbose := fl.Bool("v", false, "list passing tests too")
+	asJSON := fl.Bool("json", false, "one JSON object per test, for editors")
 	dir, err := dirOf(parse(fl, args))
 	if err != nil {
 		return err
@@ -227,6 +232,15 @@ func testCmd(args []string) error {
 				continue
 			}
 			fails := acceptance.Run(p, t)
+			if *asJSON {
+				json.NewEncoder(os.Stdout).Encode(map[string]any{"file": f, "name": t.Name, "failures": append([]string{}, fails...)})
+				if len(fails) > 0 {
+					fail++
+				} else {
+					pass++
+				}
+				continue
+			}
 			if len(fails) == 0 {
 				pass++
 				if *verbose {
@@ -241,7 +255,9 @@ func testCmd(args []string) error {
 			}
 		}
 	}
-	fmt.Printf("%d passed, %d failed\n", pass, fail)
+	if !*asJSON {
+		fmt.Printf("%d passed, %d failed\n", pass, fail)
+	}
 	if fail > 0 {
 		return errReported
 	}
@@ -297,7 +313,7 @@ func runCmd(fsys fs.FS, args []string) error {
 		http_ = *addr
 	}
 	if http_ == "" {
-		http_ = "localhost:8499"
+		http_ = project.DefaultAddr
 	}
 	dev := ""
 	if self != nil {

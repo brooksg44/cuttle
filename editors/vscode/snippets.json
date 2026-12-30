@@ -1,0 +1,11 @@
+{
+  "Basic function block": { "prefix": "fb", "description": "Basic function block with an execution control chart", "body": [
+    "(* ${2:What it does} *)", "FUNCTION_BLOCK ${1:Name}", "EVENT_INPUT", "  REQ WITH ${3:IN1};", "END_EVENT", "EVENT_OUTPUT", "  CNF WITH ${4:OUT1};", "END_EVENT",
+    "VAR_INPUT", "  ${3:IN1} : ${5:BOOL};", "END_VAR", "VAR_OUTPUT", "  ${4:OUT1} : ${6:BOOL};", "END_VAR",
+    "EC_STATES", "  IDLE;", "  RUN : ${7:Work} -> CNF;", "END_STATES", "EC_TRANSITIONS", "  IDLE TO RUN  := REQ;", "  RUN  TO IDLE := 1;", "END_TRANSITIONS",
+    "ALGORITHM ${7:Work} IN ST:", "  ${4:OUT1} := ${3:IN1};$0", "END_ALGORITHM", "END_FUNCTION_BLOCK" ] },
+  "Composite function block": { "prefix": "composite", "description": "Composite function block", "body": [
+    "(* ${2:What it does} *)", "FUNCTION_BLOCK ${1:Name}", "EVENT_INPUT", "  REQ;", "END_EVENT", "EVENT_OUTPUT", "  CNF;", "END_EVENT",
+    "FBS", "  ${3:a} : ${4:E_SPLIT};", "END_FBS", "EVENT_CONNECTIONS", "  REQ TO ${3:a}.${5:EI};$0", "END_CONNECTIONS", "END_FUNCTION_BLOCK" ] },
+  "Algorithm": { "prefix": "alg", "description": "Algorithm in Structured Text", "body": ["ALGORITHM ${1:Name} IN ST:", "  $0", "END_ALGORITHM"] }
+}
