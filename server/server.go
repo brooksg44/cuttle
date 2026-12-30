@@ -19,6 +19,9 @@ import (
 //go:embed dashboard.html
 var dashboard []byte
 
+//go:embed diagram.js
+var diagram []byte
+
 type Options struct {
 	Project *project.Project
 	Engine  *runtime.Engine
@@ -104,6 +107,10 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(dashboard)
+	})
+	mux.HandleFunc("GET /diagram.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Write(diagram)
 	})
 	mux.HandleFunc("GET /api/network", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, net) })
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, snap()) })

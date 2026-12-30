@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -22,7 +23,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const ManifestName = "cuttle.yaml"
+const (
+	ManifestName = "cuttle.yaml"
+	DefaultAddr  = "localhost:8499"
+)
 
 type Point struct {
 	Name string `yaml:"name"`
@@ -64,6 +68,9 @@ type Project struct {
 	// they exchange events.
 	Hash  string
 	place map[string]runtime.Place
+	// Sources are the project's own .fb files.
+	Sources []compile.Source
+	raw     []string // manifest lines
 }
 
 // Err is the first error among the diagnostics, or nil.
@@ -89,6 +96,7 @@ func Load(fsys fs.FS) (*Project, error) {
 	if err := dec.Decode(&p.Manifest); err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("%s: %w", ManifestName, err)
 	}
+	p.raw = strings.Split(string(raw), "\n")
 	sum := sha256.New()
 	sum.Write(raw)
 	fbs := stdlib.Sources()
@@ -116,6 +124,7 @@ func Load(fsys fs.FS) (*Project, error) {
 		s := compile.Source{File: name, Text: string(b)}
 		if ext == ".fb" {
 			fbs = append(fbs, s)
+			p.Sources = append(p.Sources, s)
 		} else {
 			libs = append(libs, s)
 		}
@@ -131,8 +140,31 @@ func Load(fsys fs.FS) (*Project, error) {
 	return p, nil
 }
 
-func (p *Project) errorf(f string, a ...any) {
-	p.Diags = append(p.Diags, &lang.Error{Pos: lang.Pos{File: ManifestName, Line: 1, Col: 1}, Msg: fmt.Sprintf(f, a...)})
+// Find is the manifest position of the first whole-word use of word at or
+// after line from, outside comments; the top of the file if there is none.
+func (p *Project) Find(word string, from int) lang.Pos {
+	at := lang.Pos{File: ManifestName, Line: 1, Col: 1}
+	if word == "" {
+		return at
+	}
+	re := regexp.MustCompile(`(?i)(^|[^\w.])` + regexp.QuoteMeta(word) + `($|[^\w])`)
+	for i := max(0, from-1); i < len(p.raw); i++ {
+		line, _, _ := strings.Cut(p.raw[i], "#")
+		if m := re.FindStringSubmatchIndex(line); m != nil {
+			at.Line, at.Col = i+1, m[3]+1
+			return at
+		}
+	}
+	return at
+}
+
+// errorf reports a manifest problem at the first use of word under section.
+func (p *Project) errorf(section, word, f string, a ...any) {
+	from := 1
+	if section != "" {
+		from = p.Find(section, 1).Line
+	}
+	p.Diags = append(p.Diags, &lang.Error{Pos: p.Find(word, from), Msg: fmt.Sprintf(f, a...)})
 }
 
 func (p *Project) check() {
@@ -141,7 +173,7 @@ func (p *Project) check() {
 		for _, t := range p.Result.Types {
 			if t.Kind == lang.Application {
 				if m.Application != "" {
-					p.errorf("several APPLICATIONs in the project: say which with application:")
+					p.errorf("", "name", "several APPLICATIONs in the project: say which with application:")
 					break
 				}
 				m.Application = t.Name
@@ -149,19 +181,21 @@ func (p *Project) check() {
 		}
 	}
 	if t := p.Result.Types[compile.Key(m.Application)]; t == nil || t.Kind != lang.Application {
-		p.errorf("no APPLICATION %q in the project", m.Application)
+		if !p.Result.Broken { // else it may be in the file that didn't parse
+			p.errorf("", "application", "no APPLICATION %q in the project", m.Application)
+		}
 	} else {
 		p.App = t
 	}
 	if len(m.Devices) == 0 {
-		p.errorf("declare at least one device under devices:")
+		p.errorf("", "devices", "declare at least one device under devices:")
 	}
 	types := map[string]*ir.Type{}
 	seen, devs := map[string]bool{}, map[string]bool{}
 	for i := range m.Devices {
 		d := &m.Devices[i]
 		if d.Name == "" || devs[compile.Key(d.Name)] {
-			p.errorf("device %d: name %q is empty or already used", i+1, d.Name)
+			p.errorf("devices", d.Name, "device %d: name %q is empty or already used", i+1, d.Name)
 		}
 		devs[compile.Key(d.Name)] = true
 		if len(d.Resources) == 0 {
@@ -170,11 +204,11 @@ func (p *Project) check() {
 		for _, x := range d.Points {
 			role := runtime.Role(x.Role)
 			if role != runtime.Input && role != runtime.Output && role != runtime.Setpoint {
-				p.errorf("point %s: role %q is not input, output or setpoint", x.Name, x.Role)
+				p.errorf("points", x.Name, "point %s: role %q is not input, output or setpoint", x.Name, x.Role)
 				continue
 			}
 			if seen[compile.Key(x.Name)] {
-				p.errorf("point %s is declared twice (names are project-wide)", x.Name)
+				p.errorf("points", x.Name, "point %s is declared twice (names are project-wide)", x.Name)
 				continue
 			}
 			seen[compile.Key(x.Name)] = true
@@ -183,18 +217,18 @@ func (p *Project) check() {
 				ok = ok || strings.EqualFold(t, x.Type)
 			}
 			if !ok {
-				p.errorf("point %s: type %q is not one of %s", x.Name, x.Type, strings.Join(stdlib.PointTypes, ", "))
+				p.errorf("points", x.Name, "point %s: type %q is not one of %s", x.Name, x.Type, strings.Join(stdlib.PointTypes, ", "))
 				continue
 			}
 			t, err := st.ResolveTypeName(strings.ToUpper(x.Type), types)
 			if err != nil {
-				p.errorf("point %s: %v", x.Name, err)
+				p.errorf("points", x.Name, "point %s: %v", x.Name, err)
 				continue
 			}
 			v := ir.Zero(t)
 			if x.Init != nil {
 				if v, err = compile.FromAny(t, x.Init); err != nil {
-					p.errorf("point %s: %v", x.Name, err)
+					p.errorf("points", x.Name, "point %s: %v", x.Name, err)
 					continue
 				}
 			}
@@ -211,7 +245,7 @@ func (p *Project) check() {
 	sort.Strings(names)
 	for _, n := range names {
 		if p.App.Inst(n) < 0 {
-			p.errorf("mapping: %s is not an instance of %s", n, p.App.Name)
+			p.errorf("mapping", n, "mapping: %s is not an instance of %s", n, p.App.Name)
 		}
 		dev, res, _ := strings.Cut(m.Mapping[n], ".")
 		found := false
@@ -229,7 +263,7 @@ func (p *Project) check() {
 			}
 		}
 		if !found {
-			p.errorf("mapping: %s goes to unknown device or resource %s", n, m.Mapping[n])
+			p.errorf("mapping", n, "mapping: %s goes to unknown device or resource %s", n, m.Mapping[n])
 		}
 	}
 	for i, in := range p.App.Insts {
@@ -245,7 +279,7 @@ func (p *Project) check() {
 	for _, ev := range m.Server.Events {
 		inst, name, _ := strings.Cut(ev, ".")
 		if i := p.App.Inst(inst); i < 0 || p.App.Insts[i].Type == nil || p.App.Insts[i].Type.EventIn(name) < 0 {
-			p.errorf("server.events: %s is not an input event of the application", ev)
+			p.errorf("events", ev, "server.events: %s is not an input event of the application", ev)
 		}
 	}
 }

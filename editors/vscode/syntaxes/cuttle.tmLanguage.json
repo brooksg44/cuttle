@@ -1,0 +1,56 @@
+{
+  "name": "IEC 61499 (cuttle)",
+  "scopeName": "source.cuttle",
+  "patterns": [
+    { "include": "#comments" }, { "include": "#strings" }, { "include": "#header" }, { "include": "#algorithm" },
+    { "include": "#connections" }, { "include": "#structure" }, { "include": "#st" }
+  ],
+  "repository": {
+    "comments": { "patterns": [
+      { "name": "comment.block.cuttle", "begin": "\\(\\*", "end": "\\*\\)" },
+      { "name": "comment.line.double-slash.cuttle", "match": "//.*$" }
+    ] },
+    "strings": { "patterns": [
+      { "name": "string.quoted.single.cuttle", "begin": "'", "end": "'|$", "patterns": [{ "name": "constant.character.escape.cuttle", "match": "\\$." }] },
+      { "name": "string.quoted.double.cuttle", "begin": "\"", "end": "\"|$", "patterns": [{ "name": "constant.character.escape.cuttle", "match": "\\$." }] }
+    ] },
+    "header": {
+      "match": "(?i)\\b(FUNCTION_BLOCK|APPLICATION)\\s+([A-Z_]\\w*)",
+      "captures": { "1": { "name": "keyword.declaration.cuttle storage.type.cuttle" }, "2": { "name": "entity.name.type.cuttle" } }
+    },
+    "algorithm": {
+      "begin": "(?i)\\b(ALGORITHM)\\s+([A-Z_]\\w*)(?:\\s+(IN)\\s+(ST))?\\s*(:)",
+      "beginCaptures": { "1": { "name": "keyword.declaration.cuttle storage.type.cuttle" }, "2": { "name": "entity.name.function.cuttle" }, "3": { "name": "keyword.other.cuttle" }, "4": { "name": "keyword.other.cuttle" } },
+      "end": "(?i)\\b(END_ALGORITHM)\\b",
+      "endCaptures": { "1": { "name": "keyword.declaration.cuttle storage.type.cuttle" } },
+      "patterns": [{ "include": "#comments" }, { "include": "#strings" }, { "include": "#st" }]
+    },
+    "connections": {
+      "begin": "(?i)\\b(EVENT_CONNECTIONS|DATA_CONNECTIONS)\\b",
+      "beginCaptures": { "1": { "name": "keyword.declaration.cuttle storage.type.cuttle" } },
+      "end": "(?i)\\b(END_CONNECTIONS)\\b",
+      "endCaptures": { "1": { "name": "keyword.declaration.cuttle storage.type.cuttle" } },
+      "patterns": [
+        { "include": "#comments" }, { "include": "#strings" },
+        { "name": "keyword.operator.word.cuttle", "match": "(?i)\\bTO\\b" },
+        { "match": "\\b([A-Za-z_]\\w*)(\\.)([A-Za-z_]\\w*)", "captures": { "1": { "name": "variable.other.object.cuttle" }, "3": { "name": "variable.other.property.cuttle" } } },
+        { "include": "#st" }
+      ]
+    },
+    "structure": { "patterns": [
+      { "name": "keyword.declaration.cuttle storage.type.cuttle", "match": "(?i)\\b(END_FUNCTION_BLOCK|END_APPLICATION|EVENT_INPUT|EVENT_OUTPUT|END_EVENT|VAR_INPUT|VAR_OUTPUT|VAR|END_VAR|EC_STATES|END_STATES|EC_TRANSITIONS|END_TRANSITIONS|FBS|END_FBS|SERVICE|END_SERVICE)\\b" },
+      { "name": "keyword.other.cuttle", "match": "(?i)\\b(WITH|TO)\\b" },
+      { "name": "keyword.operator.arrow.cuttle", "match": "->" }
+    ] },
+    "st": { "patterns": [
+      { "name": "constant.language.boolean.cuttle", "match": "(?i)\\b(TRUE|FALSE)\\b" },
+      { "name": "constant.numeric.time.cuttle", "match": "(?i)\\b(L?T|L?TIME|DT|D|TOD|DATE)#[-\\w.:]+" },
+      { "name": "constant.numeric.cuttle", "match": "(?i)\\b(2#[01_]+|8#[0-7_]+|16#[0-9A-F_]+|\\d[\\d_]*(\\.\\d+)?(E[-+]?\\d+)?)\\b" },
+      { "name": "keyword.control.cuttle", "match": "(?i)\\b(IF|THEN|ELSIF|ELSE|END_IF|CASE|OF|END_CASE|FOR|TO|BY|DO|END_FOR|WHILE|END_WHILE|REPEAT|UNTIL|END_REPEAT|EXIT|CONTINUE|RETURN)\\b" },
+      { "name": "keyword.operator.word.cuttle", "match": "(?i)\\b(AND|OR|XOR|NOT|MOD)\\b" },
+      { "name": "support.type.cuttle", "match": "(?i)\\b(BOOL|SINT|INT|DINT|LINT|USINT|UINT|UDINT|ULINT|REAL|LREAL|TIME|LTIME|DATE|TOD|STRING|WSTRING|BYTE|WORD|DWORD|LWORD|ARRAY)\\b" },
+      { "name": "entity.name.function.call.cuttle", "match": "\\b[A-Za-z_]\\w*(?=\\s*\\()" },
+      { "name": "keyword.operator.cuttle", "match": ":=|=>|<>|<=|>=|\\*\\*|[-+*/=<>&]" }
+    ] }
+  }
+}

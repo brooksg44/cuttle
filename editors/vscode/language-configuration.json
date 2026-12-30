@@ -1,0 +1,14 @@
+{
+  "comments": { "lineComment": "//", "blockComment": ["(*", "*)"] },
+  "brackets": [["(", ")"], ["[", "]"]],
+  "autoClosingPairs": [["(", ")"], ["[", "]"], { "open": "'", "close": "'", "notIn": ["string", "comment"] }, { "open": "(*", "close": " *)" }],
+  "surroundingPairs": [["(", ")"], ["[", "]"], ["'", "'"]],
+  "indentationRules": {
+    "increaseIndentPattern": "(?i)^\\s*(EVENT_INPUT|EVENT_OUTPUT|VAR(_INPUT|_OUTPUT)?|EC_STATES|EC_TRANSITIONS|FBS|EVENT_CONNECTIONS|DATA_CONNECTIONS|ALGORITHM\\b.*:|IF\\b.*\\bTHEN|ELSIF\\b.*\\bTHEN|ELSE|CASE\\b.*\\bOF|FOR\\b.*\\bDO|WHILE\\b.*\\bDO|REPEAT)\\s*(//.*)?$",
+    "decreaseIndentPattern": "(?i)^\\s*(END_(EVENT|VAR|STATES|TRANSITIONS|FBS|CONNECTIONS|ALGORITHM|IF|CASE|FOR|WHILE|REPEAT)|ELSE|ELSIF|UNTIL)\\b"
+  },
+  "folding": { "markers": {
+    "start": "(?i)^\\s*(FUNCTION_BLOCK|APPLICATION|EVENT_INPUT|EVENT_OUTPUT|VAR(_INPUT|_OUTPUT)?|EC_STATES|EC_TRANSITIONS|FBS|EVENT_CONNECTIONS|DATA_CONNECTIONS|ALGORITHM)\\b(?!.*\\bEND_)",
+    "end": "(?i)^\\s*END_(FUNCTION_BLOCK|APPLICATION|EVENT|VAR|STATES|TRANSITIONS|FBS|CONNECTIONS|ALGORITHM)\\b"
+  } }
+}
