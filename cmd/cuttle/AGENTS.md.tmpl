@@ -1,0 +1,34 @@
+# AGENTS.md
+
+For AI coding agents in this cuttle (IEC 61499) project. Programs are text.
+
+## Check every change
+
+    cuttle check        # compile and cross-check; treat warnings as bugs
+    cuttle test         # *_test.yaml, on a virtual clock
+    cuttle run          # dashboard on the server.addr in cuttle.yaml
+
+When behaviour changes, add or change a test.
+
+## Layout
+
+| Path | Holds |
+| --- | --- |
+| `cuttle.yaml` | devices, points (field I/O and setpoints), mapping of blocks to devices |
+| `*.fb` | `FUNCTION_BLOCK` types and the one `APPLICATION` |
+| `*.st` | 61131-3 `TYPE`s, `FUNCTION`s and `FUNCTION_BLOCK`s that algorithms may use |
+| `*_test.yaml` | acceptance tests |
+
+## Rules that catch people out
+
+- There is no scan. A block runs only when an event reaches it.
+- An input is sampled only by an event that lists it: `REQ WITH LEVEL;`.
+  An output reaches its connections only when an event `WITH` it is emitted.
+- There are no global variables. Field I/O goes through `READ_x`/`WRITE_x`
+  blocks bound with `POINT := 'Name'`.
+- A data input takes one connection. Event inputs take any number.
+- Transitions are tried in source order. An event is spent by the first one
+  taken; after that only transitions without an event can fire.
+- `:= 1` is unconditional; a condition on data goes in brackets: `REQ [X > 1.0]`.
+- Periodic work needs an `E_CYCLE`, and something (`E_RESTART.COLD`) must
+  `START` it.

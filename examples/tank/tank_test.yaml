@@ -1,0 +1,62 @@
+# Virtual time: 50% to 80% at 2 %/s is exactly 15 s, and costs microseconds.
+tests:
+  - name: nothing pumps until started
+    steps:
+      - advance: 16s
+        expect: { Level: { ge: 80.0 }, PumpRun: false }
+        states: { ctl: "OFF" }
+
+  - name: pumps down from HighSP to LowSP, then refills
+    steps:
+      - send: [ctl.START]
+        states: { ctl: READY }
+      - advance: 14s
+        expect: { PumpRun: false }
+      - advance: 2s
+        expect: { PumpRun: true, tank.RUN: true }
+      - advance: 11s
+        expect: { PumpRun: false, Level: { near: 32.0, tol: 2.0 } }
+
+  - name: STOP drops the pump at once, and STOP then START resumes
+    steps:
+      - send: [ctl.START]
+        advance: 17s
+        expect: { PumpRun: true }
+      - send: [ctl.STOP]
+        expect: { PumpRun: false }
+        states: { ctl: STOPPED }
+
+  - name: lowering HighSP starts the pump without waiting for the level
+    steps:
+      - send: [ctl.START]
+        advance: 1s
+        expect: { PumpRun: false }
+      - given: { HighSP: 45.0 }
+        expect: { PumpRun: true }
+
+  - name: crossed setpoints never run the pump
+    steps:
+      - given: { HighSP: 20.0 }
+        send: [ctl.START]
+        advance: 5s
+        expect: { PumpRun: false }
+
+  - name: the alarm needs three unbroken seconds
+    steps:
+      - given: { AlarmSP: 60.0, Inflow: 0.0 }
+        advance: 1s
+        expect: { HighAlarm: false }
+      - given: { AlarmSP: 40.0 }
+        advance: 2999ms
+        expect: { HighAlarm: false }
+      - advance: 1ms
+        expect: { HighAlarm: true }
+      - given: { AlarmSP: 60.0 }
+        expect: { HighAlarm: false }
+
+  - name: a still tank sends nothing to the controller
+    steps:
+      - given: { Inflow: 0.0 }
+        advance: 1s
+      - advance: 60s
+        events: { clock.EO: 600, tank.CHG: 0, ctl.REQ: 0 }

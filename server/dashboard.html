@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>cuttle</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f7,#12171a);--panel:light-dark(#fff,#1b2226);--ink:light-dark(#1b2529,#dfe7ea);--dim:light-dark(#5d6d74,#8b9ba2);--line:light-dark(#d5dde0,#303a40);--ev:light-dark(#b4431f,#f08a62);--data:light-dark(#1f6f9e,#62b1dd);--ok:light-dark(#1d7a4c,#58c08a);--bad:#c62f2f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:17px;margin:0}h2{font-size:13px;margin:0 0 8px;color:var(--dim);font-weight:600}
+#fault{background:var(--bad);color:#fff;padding:10px 20px;display:none;white-space:pre-wrap}
+main{padding:16px 20px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 340px}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;min-width:0}
+#net{overflow:auto}aside{display:grid;gap:16px;align-content:start;min-width:0}
+table{width:100%;border-collapse:collapse}td{padding:4px 0;border-top:1px solid var(--line);vertical-align:middle}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+small{color:var(--dim);display:block}input{width:96px;font:inherit;text-align:right;padding:2px 6px}
+button{font:inherit;padding:5px 12px;margin:0 6px 6px 0;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);cursor:pointer}button:hover{border-color:var(--data)}
+#trace{font:12px/1.5 ui-monospace,monospace;height:260px;overflow:auto;white-space:pre}
+#msg{color:var(--bad)}.on{color:var(--ok)}
+svg text{fill:var(--ink);font:11px ui-monospace,monospace}svg .n{font:600 12px system-ui}svg .d{fill:var(--dim)}svg .st{fill:var(--ok);font-weight:600}svg .v{fill:var(--data)}
+svg .b{fill:var(--panel);stroke:var(--dim)}svg .b.hot{stroke:var(--ev);stroke-width:2.5}svg .dev{fill:none;stroke:var(--line);stroke-dasharray:5 4}
+svg path{fill:none;stroke-width:1.4}svg .e{stroke:var(--ev)}svg .dt{stroke:var(--data);opacity:.7}
+</style>
+<header><h1 id="title">cuttle</h1><span id="up"></span><span id="links"></span><span id="msg" role="status"></span></header>
+<div id="fault" role="alert"></div>
+<main>
+<section><h2>Application network: <span style="color:var(--ev)">events</span>, <span style="color:var(--data)">data</span></h2><div id="net"></div></section>
+<aside>
+<section id="cmds"><h2>Commands</h2><div id="btns"></div></section>
+<section><h2>Points</h2><table id="pts"></table></section>
+<section><h2>Event trace</h2><div id="trace"></div></section>
+</aside></main>
+<script>
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';
+const el=(t,a={},s)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(s!=null)e.textContent=s;return e};
+const fmt=v=>typeof v==='number'&&!Number.isInteger(v)?v.toFixed(2):v===true?'TRUE':v===false?'FALSE':typeof v==='object'?JSON.stringify(v):String(v);
+const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+const W=230,R=15,HEAD=38;let refs={},prev={};
+async function post(url,name,value){
+  const h={'Content-Type':'application/json'},tok=sessionStorage.getItem('cuttle-token');if(tok)h.Authorization='Bearer '+tok;
+  const r=await fetch(url,{method:'POST',headers:h,body:JSON.stringify({name,value})});
+  const j=await r.json();$('msg').textContent=r.ok?'':j.error;
+  if(r.status===401)askToken();
+}
+function askToken(){if($('tok'))return;const i=document.createElement('input');i.id='tok';i.type='password';i.placeholder='write token';i.setAttribute('aria-label','Write token');i.style.width='130px';
+  i.onchange=()=>{sessionStorage.setItem('cuttle-token',i.value);i.remove();$('msg').textContent=''};$('msg').after(i)}
+function draw(n){
+  // Columns by longest event/data path; edges that close a loop are ignored.
+  const by=Object.fromEntries(n.blocks.map(b=>[b.name,b])),out={};n.blocks.forEach(b=>out[b.name]=new Set());
+  [...n.events,...n.data].forEach(([a,b])=>out[a.split('.')[0]].add(b.split('.')[0]));
+  const mark={},topo=[],back=new Set();
+  const visit=a=>{mark[a]=1;for(const b of out[a]){if(mark[b]===1)back.add(a+'>'+b);else if(!mark[b])visit(b)}mark[a]=2;topo.unshift(a)};
+  n.blocks.forEach(b=>mark[b.name]||visit(b.name));
+  const col={};topo.forEach(a=>{col[a]??=0;for(const b of out[a])if(!back.has(a+'>'+b))col[b]=Math.max(col[b]??0,col[a]+1)});
+  const devs=[...new Set(n.blocks.map(b=>b.device+'.'+b.resource))];let top=10,width=0;const svg=el('svg');
+  const pin={};
+  for(const d of devs){
+    const ys={};let bottom=top+30;
+    for(const a of topo){const b=by[a];if(b.device+'.'+b.resource!==d)continue;
+      const c=col[a],y=ys[c]??top+34,rows=Math.max(b.ei.length,b.eo.length)+Math.max(b.in.length,b.out.length),h=HEAD+rows*R+10;
+      b.x=24+c*(W+90);b.y=y;b.h=h;ys[c]=y+h+22;bottom=Math.max(bottom,y+h);width=Math.max(width,b.x+W+30);
+      const er=Math.max(b.ei.length,b.eo.length);
+      b.ei.forEach((p,i)=>pin['>'+a+'.'+p]=[b.x,y+HEAD+i*R+8]);b.eo.forEach((p,i)=>pin['<'+a+'.'+p]=[b.x+W,y+HEAD+i*R+8]);
+      b.in.forEach((p,i)=>pin['>'+a+'.'+p]=[b.x,y+HEAD+(er+i)*R+8]);b.out.forEach((p,i)=>pin['<'+a+'.'+p]=[b.x+W,y+HEAD+(er+i)*R+8]);
+    }
+    svg.append(el('rect',{class:'dev',x:8,y:top,width:0,height:bottom-top+14,rx:6,'data-dev':1}),el('text',{class:'d',x:18,y:top+18},d));top=bottom+32;
+  }
+  svg.querySelectorAll('[data-dev]').forEach(r=>r.setAttribute('width',width-14));
+  const wire=(c,[s,d])=>{const a=pin['<'+s],b=pin['>'+d],k=Math.max(40,Math.abs(b[0]-a[0])/3),p=el('path',{class:c,d:`M${a}C${a[0]+k},${a[1]} ${b[0]-k},${b[1]} ${b}`});p.append(el('title',{},s+' → '+d));svg.append(p)};
+  n.data.forEach(c=>wire('dt',c));n.events.forEach(c=>wire('e',c));
+  for(const b of n.blocks){
+    const g=el('g'),r=el('rect',{class:'b',x:b.x,y:b.y,width:W,height:b.h,rx:4});g.append(r,el('title',{},b.name+': '+b.type+' ('+b.kind+')'+(b.comment?'\n'+b.comment:'')));
+    g.append(el('text',{class:'n',x:b.x+8,y:b.y+15},b.name),el('text',{class:'d',x:b.x+8,y:b.y+29},b.type));
+    const st=el('text',{class:'st',x:b.x+W-8,y:b.y+15,'text-anchor':'end'});g.append(st);const vals={};
+    for(const [side,ps,ev] of [['>',b.ei,1],['<',b.eo,1],['>',b.in,0],['<',b.out,0]])for(const p of ps){
+      const [x,y]=pin[side+b.name+'.'+p],l=side==='>',t=el('text',{x:x+(l?7:-7),y:y+4,'text-anchor':l?'start':'end'});t.append(el('tspan',{},p+' '));const v=el('tspan',{class:ev?'d':'v'});t.append(v);vals[p]=v;
+      g.append(el('circle',{cx:x,cy:y,r:3,fill:ev?'var(--ev)':'var(--data)'}),t)}
+    refs[b.name]={r,st,vals};svg.append(g);
+  }
+  svg.setAttribute('width',width);svg.setAttribute('height',top);$('net').replaceChildren(svg);
+}
+function show(s){
+  $('up').textContent='up '+Math.floor(s.ms/1000)+' s'+(s.overruns?' · '+s.overruns+' missed cycles':'')+(s.divZero?' · '+s.divZero+' divisions by zero':'');
+  const f=s.faults||[];$('fault').style.display=f.length?'block':'none';$('fault').textContent=f.length?'Halted. '+f.join('\n'):'';
+  $('links').textContent=Object.entries(s.links||{}).map(([k,v])=>k+(v.up?' linked':' DOWN')+(v.dropped?` (${v.dropped} dropped)`:'')).join(' · ');
+  for(const i of s.instances){const r=refs[i.path];if(!r)continue;r.st.textContent=i.state||'';let n=0;
+    for(const k in i.vars)if(r.vals[k])r.vals[k].textContent=cut(fmt(i.vars[k]),13);
+    for(const k in i.events){n+=i.events[k];if(r.vals[k])r.vals[k].textContent=i.events[k]||''}
+    r.r.classList.toggle('hot',prev[i.path]!==undefined&&prev[i.path]!==n);prev[i.path]=n}
+  for(const p of s.points){let tr=document.querySelector(`#pts tr[data-n="${p.name}"]`);
+    if(!tr){tr=$('pts').insertRow();tr.dataset.n=p.name;const a=tr.insertCell(),b=tr.insertCell();a.textContent=p.name;const d=document.createElement('small');d.textContent=p.desc||p.role;a.append(d);
+      if(p.role==='setpoint'){if(p.type==='BOOL'){const x=document.createElement('button');x.onclick=()=>post('/api/point',p.name,x.textContent!=='TRUE');b.append(x)}
+        else{const x=document.createElement('input');x.setAttribute('aria-label',p.name);x.onchange=()=>{post('/api/point',p.name,/INT|REAL/.test(p.type)?Number(x.value):x.value);x.blur()};b.append(x,' '+(p.unit||''))}}}
+    const c=tr.cells[1],i=c.querySelector('input'),t=c.querySelector('button');
+    if(i){if(document.activeElement!==i)i.value=typeof p.value==='number'?+p.value.toFixed(4):p.value}else if(t)t.textContent=fmt(p.value);else{c.textContent=fmt(p.value)+' '+(p.unit||'');c.className=p.value===true?'on':''}}
+  const t=$('trace'),end=t.scrollTop+t.clientHeight>=t.scrollHeight-8;t.textContent=(s.trace||[]).map(x=>(x.ms/1000).toFixed(3).padStart(9)+'  '+x.event).join('\n');if(end)t.scrollTop=t.scrollHeight;
+}
+(async()=>{const n=await(await fetch('/api/network')).json();document.title=$('title').textContent=n.name||n.app;draw(n);
+  if(!(n.send||[]).length)$('cmds').remove();for(const e of n.send||[]){const b=document.createElement('button');b.textContent=e;b.onclick=()=>post('/api/event',e);$('btns').append(b)}
+  const s=new EventSource('/api/stream');s.onmessage=e=>{$('msg').textContent==='Disconnected'&&($('msg').textContent='');show(JSON.parse(e.data))};s.onerror=()=>$('msg').textContent='Disconnected'})();
+</script>

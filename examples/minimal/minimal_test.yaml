@@ -1,0 +1,19 @@
+tests:
+  - name: the lamp toggles every half second
+    steps:
+      - advance: 499ms
+        expect: { Lamp: false }
+      - advance: 1ms
+        expect: { Lamp: true }
+        states: { blink: LIT }
+      - advance: 500ms
+        expect: { Lamp: false }
+      - advance: 10s
+        events: { blink.CNF: 20 }
+
+  - name: STOP puts the lamp out at once
+    steps:
+      - advance: 600ms
+        expect: { Lamp: true }
+      - send: [blink.STOP]
+        expect: { Lamp: false }

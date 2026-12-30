@@ -1,0 +1,50 @@
+# A tank that fills on its own and is pumped down, spread over two devices.
+#
+#   cuttle check                 compile and cross-check everything
+#   cuttle test                  *_test.yaml, on a virtual clock
+#   cuttle run                   both devices in one process, http://localhost:8499
+#
+# Or as the distributed system it is, one process per device:
+#
+#   cuttle run -device PLANT     http://localhost:8501
+#   cuttle run -device CTRL      http://localhost:8500
+#
+# The application (app.fb) doesn't know which: only mapping: below decides
+# where a block runs.
+name: tank
+
+server:
+  addr: localhost:8499
+  events: [ctl.START, ctl.STOP]   # what an operator may send
+
+devices:
+  - name: CTRL
+    server: localhost:8500        # used with -device
+    listen: 127.0.0.1:61500       # where other devices send events
+    points:
+      - { name: HighSP,    role: setpoint, type: REAL, init: 80.0, unit: "%", desc: "Pump starts at" }
+      - { name: LowSP,     role: setpoint, type: REAL, init: 30.0, unit: "%", desc: "Pump stops at" }
+      - { name: AlarmSP,   role: setpoint, type: REAL, init: 90.0, unit: "%", desc: "High-level alarm" }
+      - { name: PumpRun,   role: output,   type: BOOL, init: false, desc: "Pump command" }
+      - { name: HighAlarm, role: output,   type: BOOL, init: false, desc: "High level for 3 s" }
+
+  - name: PLANT
+    server: localhost:8501
+    listen: 127.0.0.1:61501
+    points:
+      - { name: Inflow, role: setpoint, type: REAL, init: 2.0,  unit: "%/s", desc: "Tank inflow" }
+      - { name: Level,  role: output,   type: REAL, init: 50.0, unit: "%",   desc: "Simulated level" }
+
+mapping:
+  highSP: CTRL
+  lowSP: CTRL
+  alarmSP: CTRL
+  ctl: CTRL
+  alarm: CTRL
+  pumpOut: CTRL
+  alarmOut: CTRL
+  boot: PLANT
+  clock: PLANT
+  inflow: PLANT
+  tank: PLANT
+  levelOut: PLANT

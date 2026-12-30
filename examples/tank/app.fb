@@ -1,0 +1,43 @@
+(* Level control. Connections that cross devices need nothing special here *)
+APPLICATION TankApp
+FBS
+  highSP   : READ_REAL(POINT := 'HighSP');
+  lowSP    : READ_REAL(POINT := 'LowSP');
+  alarmSP  : READ_REAL(POINT := 'AlarmSP');
+  ctl      : PumpCtl;
+  alarm    : HighAlarm(DELAY := T#3s);
+  pumpOut  : WRITE_BOOL(POINT := 'PumpRun');
+  alarmOut : WRITE_BOOL(POINT := 'HighAlarm');
+
+  boot     : E_RESTART;
+  clock    : E_CYCLE(DT := T#100ms);
+  inflow   : READ_REAL(POINT := 'Inflow');
+  tank     : TankSim(PERIOD := T#100ms);
+  levelOut : WRITE_REAL(POINT := 'Level');
+END_FBS
+EVENT_CONNECTIONS
+  boot.COLD   TO clock.START;
+  clock.EO    TO tank.TICK;
+  tank.CHG    TO levelOut.REQ;
+  tank.CHG    TO ctl.REQ;
+  tank.CHG    TO alarm.REQ;
+  highSP.IND  TO ctl.REQ;
+  lowSP.IND   TO ctl.REQ;
+  alarmSP.IND TO alarm.REQ;
+  ctl.CNF     TO pumpOut.REQ;
+  ctl.CNF     TO tank.PUMP;
+  alarm.CHG   TO alarmOut.REQ;
+END_CONNECTIONS
+DATA_CONNECTIONS
+  inflow.OUT  TO tank.INFLOW;
+  tank.LEVEL  TO levelOut.IN;
+  tank.LEVEL  TO ctl.LEVEL;
+  tank.LEVEL  TO alarm.PV;
+  highSP.OUT  TO ctl.HI;
+  lowSP.OUT   TO ctl.LO;
+  alarmSP.OUT TO alarm.LIMIT;
+  ctl.RUN     TO pumpOut.IN;
+  ctl.RUN     TO tank.RUN;
+  alarm.ALM   TO alarmOut.IN;
+END_CONNECTIONS
+END_APPLICATION

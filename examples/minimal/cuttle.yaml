@@ -1,0 +1,15 @@
+# One device, one lamp.
+#
+#   cuttle check    compile and cross-check everything
+#   cuttle test     *_test.yaml, on a virtual clock
+#   cuttle run      dashboard on http://localhost:8499
+name: minimal
+
+server:
+  addr: localhost:8499
+  events: [blink.STOP, clock.START]   # what an operator may send
+
+devices:
+  - name: PLC
+    points:
+      - { name: Lamp, role: output, type: BOOL, init: false, desc: "Pilot lamp" }
