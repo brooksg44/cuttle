@@ -1,0 +1,126 @@
+(* Station load control. Gas_Pipeline_Control_Processes.md section 2.4.
+
+   PIC-102 holds the station discharge pressure at DischargeSP. PIC-101 is an override: it keeps the suction
+   pressure from being pulled below SuctionMinSP. A low select takes whichever asks for less load. The other
+   controller is held near the selected output (external reset limiting), so it can take over without first
+   unwinding from 100 %.
+
+   Station load is split-ranged. Below CapRecycleBand (20 %) the units sit at minimum speed and the recycle valves
+   open for capacity. Above it, load raises speed from MinSpeedSP to MaxSpeedSP. Loaded units share load at equal
+   speed. *)
+FUNCTION_BLOCK LoadControl
+EVENT_INPUT REQ WITH Online, Yard, SP; END_EVENT
+EVENT_OUTPUT CNF WITH Load, SuctionOverride, LoadSpeed, CapacityRecycle; END_EVENT
+VAR_INPUT Online : BOOL; Yard : YardIn; SP : LoadSP; END_VAR
+VAR_OUTPUT
+  Load : REAL;              // %, the low select of the two controllers
+  SuctionOverride : BOOL;   // PIC-101 has the load
+  LoadSpeed : REAL;         // %, for loaded units
+  CapacityRecycle : REAL;   // % open
+END_VAR
+FBS
+  pic102 : DischargePIC;
+  pic101 : SuctionPIC;
+  low : LowSelect;
+  split : SplitRange;
+END_FBS
+EVENT_CONNECTIONS
+  REQ TO pic102.REQ;
+  pic102.CNF TO pic101.REQ;
+  pic101.CNF TO low.REQ;
+  low.CNF TO split.REQ;
+  split.CNF TO CNF;
+END_CONNECTIONS
+DATA_CONNECTIONS
+  Online TO pic102.Online;
+  Yard TO pic102.Yard;
+  SP TO pic102.SP;
+  low.Limit TO pic102.Limit;
+  Online TO pic101.Online;
+  Yard TO pic101.Yard;
+  SP TO pic101.SP;
+  low.Limit TO pic101.Limit;
+  pic102.CV TO low.Discharge;
+  pic101.CV TO low.Suction;
+  SP TO low.SP;
+  low.Load TO split.Load;
+  SP TO split.SP;
+  low.Load TO Load;
+  low.Override TO SuctionOverride;
+  split.Speed TO LoadSpeed;
+  split.Recycle TO CapacityRecycle;
+END_CONNECTIONS
+END_FUNCTION_BLOCK
+
+// PIC-102. Reverse acting: discharge above setpoint lowers the load
+FUNCTION_BLOCK DischargePIC
+EVENT_INPUT REQ WITH Online, Yard, SP, Limit, DT; END_EVENT
+EVENT_OUTPUT CNF WITH CV; END_EVENT
+VAR_INPUT
+  Online : BOOL; Yard : YardIn; SP : LoadSP;
+  Limit : REAL := 100.0;   // %, the external reset limit
+  DT : REAL := 0.1;        // s, how often REQ comes
+END_VAR
+VAR_OUTPUT CV : REAL; END_VAR
+VAR pid1 : PID; END_VAR
+EC_STATES WAIT; RUN : Control -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Control IN ST:
+  (* with no unit loaded the output tracks 0, so the first unit loads at minimum speed *)
+  pid1(AUTO := Online, PV := Yard.PT102_Discharge, SP := SP.DischargeSP, KP := SP.PIC_Kp, KI := SP.PIC_Ki,
+       CV_MAN := 0.0, CV_MIN := 0.0, CV_MAX := Limit, DIRECT := FALSE, DT := DT);
+  CV := pid1.CV;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// PIC-101. Direct acting: suction falling toward the limit lowers its output
+FUNCTION_BLOCK SuctionPIC
+EVENT_INPUT REQ WITH Online, Yard, SP, Limit, DT; END_EVENT
+EVENT_OUTPUT CNF WITH CV; END_EVENT
+VAR_INPUT
+  Online : BOOL; Yard : YardIn; SP : LoadSP;
+  Limit : REAL := 100.0;
+  DT : REAL := 0.1;
+END_VAR
+VAR_OUTPUT CV : REAL := 100.0; END_VAR
+VAR pid1 : PID; END_VAR
+EC_STATES WAIT; RUN : Control -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Control IN ST:
+  (* with no unit loaded it tracks 100, out of the way *)
+  pid1(AUTO := Online, PV := Yard.PT101_Suction, SP := SP.SuctionMinSP, KP := SP.SPIC_Kp, KI := SP.SPIC_Ki,
+       CV_MAN := 100.0, CV_MIN := 0.0, CV_MAX := Limit, DIRECT := TRUE, DT := DT);
+  CV := pid1.CV;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// The smaller demand wins; Limit keeps the loser within OverrideMargin of it
+FUNCTION_BLOCK LowSelect
+EVENT_INPUT REQ WITH Discharge, Suction, SP; END_EVENT
+EVENT_OUTPUT CNF WITH Load, Override, Limit; END_EVENT
+VAR_INPUT Discharge, Suction : REAL; SP : LoadSP; END_VAR
+VAR_OUTPUT Load : REAL; Override : BOOL; Limit : REAL := 100.0; END_VAR
+EC_STATES WAIT; RUN : Pick -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Pick IN ST:
+  Load := MIN(Discharge, Suction);
+  Override := Suction < Discharge;
+  Limit := MIN(100.0, Load + SP.OverrideMargin);
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// Station load to unit speed and capacity recycle
+FUNCTION_BLOCK SplitRange
+EVENT_INPUT REQ WITH Load, SP; END_EVENT
+EVENT_OUTPUT CNF WITH Speed, Recycle; END_EVENT
+VAR_INPUT Load : REAL; SP : LoadSP; END_VAR
+VAR_OUTPUT Speed : REAL := 70.0; Recycle : REAL; END_VAR
+EC_STATES WAIT; RUN : Split -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Split IN ST:
+  (* guarded spans: CapRecycleBand may be set anywhere from 0 (no capacity recycle) to 100 *)
+  Speed := SP.MinSpeedSP + LIMIT(0.0, (Load - SP.CapRecycleBand) / MAX(100.0 - SP.CapRecycleBand, 0.1), 1.0)
+                           * (SP.MaxSpeedSP - SP.MinSpeedSP);
+  Recycle := LIMIT(0.0, (SP.CapRecycleBand - Load) / MAX(SP.CapRecycleBand, 0.1), 1.0) * 100.0;
+END_ALGORITHM
+END_FUNCTION_BLOCK

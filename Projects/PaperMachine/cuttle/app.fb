@@ -1,0 +1,194 @@
+(* Paper machine PM-1: basis weight and moisture control through a scanning gauge. *)
+APPLICATION PaperMachine
+FBS
+  boot : E_RESTART;
+  tick : E_CYCLE(DT := T#20ms);   // the loops and the sequence
+  fast : E_CYCLE(DT := T#50ms);   // protection
+  slow : E_CYCLE(DT := T#100ms);  // stations, alarms, totals, panel
+
+  machine : READ_MachineIn;
+  gauge : READ_GaugeIn;
+  panel : READ_PanelIn;
+  grade : READ_Grade;
+  modes : READ_Modes;
+  man : READ_Stations;
+  tuning : READ_Tuning;
+  design : READ_Design;
+  simSp : READ_SimSettings;
+  limits : READ_Limits;
+
+  buttons : Buttons;
+  keys : SettingKeys;
+  gradeOut : WRITE_Grade;
+  modesOut : WRITE_Modes;
+  simSpOut : WRITE_SimSettings;
+  sim : Simulation;
+  simOut : WRITE_SimCmd;
+  lineUp : LineUp;
+  jumpOut : WRITE_BOOL(POINT := 'Sim_LineUpCmd');
+  break : Pulse;
+  breakOut : WRITE_BOOL(POINT := 'Sim_BreakCmd');
+
+  settle : SettleTimer;
+  seq : MachineSequence;
+  prot : MachineProtection;
+  cmdOut : WRITE_MachineCmd;
+
+  qcs : QualityControl;
+  loopOut : WRITE_LoopCmd;
+  stations : ManualStations;
+  manOut : WRITE_Stations;
+
+  alarms : MachineAlarms;
+  totals : Totals;
+  display : PanelDisplay;
+  panelOut : WRITE_PanelOut;
+END_FBS
+EVENT_CONNECTIONS
+  boot.COLD TO tick.START;
+  boot.COLD TO fast.START;
+  boot.COLD TO slow.START;
+
+  // every 20 ms, in this order
+  tick.EO TO settle.REQ;
+  settle.CNF TO seq.REQ;
+  tick.EO TO qcs.REQ;
+  qcs.CNF TO loopOut.REQ;
+
+  // protection: every 50 ms, and at once when an input or a request changes
+  fast.EO TO prot.REQ;
+  machine.IND TO prot.REQ;
+  panel.IND TO prot.REQ;
+  seq.CHG TO prot.REQ;
+  lineUp.CHG TO prot.REQ;
+  prot.CNF TO cmdOut.REQ;
+  prot.CNF TO seq.REQ;
+
+  // every 100 ms
+  slow.EO TO stations.REQ;
+  stations.CNF TO manOut.REQ;
+  slow.EO TO alarms.REQ;
+  alarms.CNF TO totals.REQ;
+  totals.CNF TO display.REQ;
+  display.CNF TO panelOut.REQ;
+  seq.STARTING_UP TO stations.PRESET;
+
+  // the operator
+  panel.IND TO buttons.IND;
+  buttons.STARTED TO seq.START;
+  buttons.STOPPED TO seq.STOP;
+  buttons.THREADED TO seq.THREAD;
+  buttons.WAS_RESET TO prot.RESET;
+  buttons.WAS_RESET TO totals.RESET;
+  buttons.BROKEN TO break.GO;
+  buttons.LINED_UP TO lineUp.GO;
+  break.CHG TO breakOut.REQ;
+  lineUp.CHG TO jumpOut.REQ;
+  lineUp.CHG TO stations.REQ;
+  lineUp.CHG TO seq.REQ;
+  panel.IND TO keys.IND;
+  grade.IND TO keys.CLAMP;
+  keys.GRADE_CHG TO gradeOut.REQ;
+  keys.MODES_CHG TO modesOut.REQ;
+  keys.SIM_CHG TO simSpOut.REQ;
+  simSp.IND TO sim.IND;
+  sim.CNF TO simOut.REQ;
+END_CONNECTIONS
+DATA_CONNECTIONS
+  panel.OUT TO buttons.Panel;
+  panel.OUT TO keys.Panel;
+  grade.OUT TO keys.G;
+  modes.OUT TO keys.M;
+  simSp.OUT TO keys.S;
+  keys.GOut TO gradeOut.IN;
+  keys.MOut TO modesOut.IN;
+  keys.SOut TO simSpOut.IN;
+  simSp.OUT TO sim.S;
+  sim.Out TO simOut.IN;
+  prot.Trip TO lineUp.Trip;
+  lineUp.Jump TO jumpOut.IN;
+  break.OUT TO breakOut.IN;
+
+  seq.Step TO settle.Step;
+  machine.OUT TO settle.Machine;
+  limits.OUT TO settle.L;
+  qcs.SpeedCmd TO settle.SpeedCmd;
+  qcs.PressSP TO settle.PressSP;
+  sim.Speed TO settle.Speed;
+
+  machine.OUT TO seq.Machine;
+  prot.Trip TO seq.Trip;
+  lineUp.Active TO seq.LineUp;
+  settle.Settled TO seq.Settled;
+
+  machine.OUT TO prot.Machine;
+  panel.OUT TO prot.Panel;
+  seq.RunReq TO prot.RunReq;
+  seq.ThreadReq TO prot.ThreadReq;
+  lineUp.Active TO prot.LineUp;
+  prot.Cmd TO cmdOut.IN;
+
+  machine.OUT TO qcs.Machine;
+  gauge.OUT TO qcs.Gauge;
+  grade.OUT TO qcs.G;
+  modes.OUT TO qcs.M;
+  man.OUT TO qcs.Man;
+  tuning.OUT TO qcs.T;
+  design.OUT TO qcs.D;
+  limits.OUT TO qcs.L;
+  seq.Permissive TO qcs.Permissive;
+  lineUp.Active TO qcs.LineUp;
+  prot.Steam TO qcs.Steam;
+  prot.Pump TO qcs.Pump;
+  prot.Drive TO qcs.Drive;
+  sim.Speed TO qcs.Speed;
+  sim.Period TO qcs.Period;
+  qcs.Out TO loopOut.IN;
+
+  man.OUT TO stations.Now;
+  design.OUT TO stations.D;
+  modes.OUT TO stations.M;
+  machine.OUT TO stations.Machine;
+  lineUp.Active TO stations.LineUp;
+  seq.Permissive TO stations.Permissive;
+  qcs.StockAuto TO stations.StockAuto;
+  qcs.PressAuto TO stations.PressAuto;
+  qcs.StockCmd TO stations.Stock;
+  qcs.PressSP TO stations.Press;
+  qcs.SteamCmd TO stations.Steam;
+  qcs.SpeedCmd TO stations.Speed;
+  stations.Out TO manOut.IN;
+
+  machine.OUT TO alarms.Machine;
+  gauge.OUT TO alarms.Gauge;
+  grade.OUT TO alarms.G;
+  limits.OUT TO alarms.L;
+  seq.Step TO alarms.Step;
+  qcs.SteamCmd TO alarms.SteamDemand;
+  prot.Steam TO alarms.SteamOpen;
+
+  machine.OUT TO totals.Machine;
+  grade.OUT TO totals.G;
+  limits.OUT TO totals.L;
+  sim.Speed TO totals.Speed;
+  lineUp.Active TO totals.LineUp;
+
+  machine.OUT TO display.Machine;
+  gauge.OUT TO display.Gauge;
+  grade.OUT TO display.G;
+  modes.OUT TO display.M;
+  seq.Step TO display.Step;
+  prot.Trip TO display.Trip;
+  alarms.WeightOffSpec TO display.WeightOff;
+  alarms.MoistOffSpec TO display.MoistOff;
+  alarms.SteamAtLimit TO display.SteamAtLimit;
+  alarms.SheetBreak TO display.SheetBreak;
+  alarms.Quality TO display.QualityAlarm;
+  alarms.Condition TO display.MachineAlarm;
+  totals.OffSpecTonnes TO display.OffSpec;
+  qcs.StockCmd TO display.Stock;
+  qcs.PressSP TO display.PressSP;
+  qcs.Production TO display.Production;
+  display.Out TO panelOut.IN;
+END_CONNECTIONS
+END_APPLICATION

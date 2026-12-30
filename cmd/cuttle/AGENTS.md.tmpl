@@ -25,6 +25,10 @@ When behaviour changes, add or change a test.
 - There is no scan. A block runs only when an event reaches it.
 - An input is sampled only by an event that lists it: `REQ WITH LEVEL;`.
   An output reaches its connections only when an event `WITH` it is emitted.
+- Data connections carry whole structures, not their fields. `READ_MyStruct` and
+  `WRITE_MyStruct` (`PREFIX := 'U1_'`) exist for every STRUCT whose fields name points.
+- `(* @layout … *)` comments hold the visual editor's positions. Keep them; when you
+  rename or delete a block or state, change its line too.
 - There are no global variables. Field I/O goes through `READ_x`/`WRITE_x`
   blocks bound with `POINT := 'Name'`.
 - A data input takes one connection. Event inputs take any number.

@@ -39,7 +39,7 @@ async function startServer(ctx: vscode.ExtensionContext): Promise<void> {
 let watcher: vscode.FileSystemWatcher;
 
 export async function activate(ctx: vscode.ExtensionContext) {
-  watcher = vscode.workspace.createFileSystemWatcher('**/{cuttle.yaml,*modbus*.yaml,*.fb,*.st}');
+  watcher = vscode.workspace.createFileSystemWatcher('**/{cuttle.yaml,*.yaml,*.fb,*.st}');
   const live = new Live(() => client);
   const diagram = new Diagram(ctx.extensionUri, () => client, live);
   const command = (id: string, f: () => unknown) => vscode.commands.registerCommand('cuttle.' + id, f);

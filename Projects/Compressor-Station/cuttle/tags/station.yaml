@@ -1,0 +1,49 @@
+# Operator setpoints. The I/O points are in io.yaml (generated). The controller's own state is in its blocks.
+#
+# ---- setpoints: pressure control -------------------------------------------------------------------------------
+  - { name: DischargeSP, role: setpoint, type: REAL, init: 850.0, unit: "psig", desc: "PIC-102 station discharge pressure setpoint (gas control; the panel SP buttons move it 10 psi)" }
+  - { name: SuctionMinSP, role: setpoint, type: REAL, init: 500.0, unit: "psig", desc: "PIC-101 suction pressure low limit: below it the override cuts station load" }
+  - { name: PIC_Kp, role: setpoint, type: REAL, init: 0.8, desc: "PIC-102 gain, % load per psi" }
+  - { name: PIC_Ki, role: setpoint, type: REAL, init: 0.03, unit: "1/s", desc: "PIC-102 integral, repeats per second" }
+  - { name: SPIC_Kp, role: setpoint, type: REAL, init: 1.5, desc: "PIC-101 suction override gain, % load per psi" }
+  - { name: SPIC_Ki, role: setpoint, type: REAL, init: 0.05, unit: "1/s", desc: "PIC-101 suction override integral, repeats per second" }
+  - { name: OverrideMargin, role: setpoint, type: REAL, init: 10.0, unit: "%", desc: "how far above the selected load a deselected controller may wind (external reset limit)" }
+  - { name: CapRecycleBand, role: setpoint, type: REAL, init: 20.0, unit: "%", desc: "split range: station load below this opens the recycle valves; above it, it raises unit speed" }
+  - { name: MinSpeedSP, role: setpoint, type: REAL, init: 70.0, unit: "%", desc: "minimum loaded speed" }
+  - { name: MaxSpeedSP, role: setpoint, type: REAL, init: 102.0, unit: "%", desc: "maximum speed" }
+  - { name: IdleSpeedSP, role: setpoint, type: REAL, init: 68.0, unit: "%", desc: "idle (warm-up and cooldown) speed" }
+# ---- setpoints: anti-surge ---------------------------------------------------------------------------------------
+  - { name: ASC_Kp, role: setpoint, type: REAL, init: 2.0, desc: "anti-surge controller gain, % valve per % margin" }
+  - { name: ASC_Ki, role: setpoint, type: REAL, init: 0.4, unit: "1/s", desc: "anti-surge controller integral, repeats per second" }
+  - { name: ASC_ControlMargin, role: setpoint, type: REAL, init: 10.0, unit: "%", desc: "surge control line: margin the controller holds (flow above surge-line flow)" }
+  - { name: ASC_RecoveryMargin, role: setpoint, type: REAL, init: 0.0, unit: "%", desc: "surge recovery line: below it the valve steps fully open for 3 s" }
+  - { name: U1_ASC_Auto, role: setpoint, type: BOOL, init: true, desc: "Unit 1 anti-surge controller in AUTO (FALSE: the valve goes to U1_ASC_ManualPos; try it at low demand to see surge)" }
+  - { name: U2_ASC_Auto, role: setpoint, type: BOOL, init: true, desc: "Unit 2 anti-surge controller in AUTO" }
+  - { name: U1_ASC_ManualPos, role: setpoint, type: REAL, init: 0.0, unit: "%", desc: "Unit 1 anti-surge valve position in MANUAL (% open)" }
+  - { name: U2_ASC_ManualPos, role: setpoint, type: REAL, init: 0.0, unit: "%", desc: "Unit 2 anti-surge valve position in MANUAL (% open)" }
+# ---- setpoints: lead/lag -------------------------------------------------------------------------------------------
+  - { name: LagStartBelowSP, role: setpoint, type: REAL, init: 15.0, unit: "psi", desc: "start the lag unit when discharge is this far below setpoint with the lead at full load" }
+  - { name: LagStartLoadSP, role: setpoint, type: REAL, init: 95.0, unit: "%", desc: "station load that counts as the lead unit at full load" }
+  - { name: LagStopLoadSP, role: setpoint, type: REAL, init: 25.0, unit: "%", desc: "stop the lag unit when station load stays below this (both units recycling)" }
+# ---- setpoints: protection ------------------------------------------------------------------------------------------
+  - { name: DischargeHiAlmSP, role: setpoint, type: REAL, init: 925.0, unit: "psig", desc: "PAH-102 high discharge pressure alarm" }
+  - { name: DischargeHiSP, role: setpoint, type: REAL, init: 950.0, unit: "psig", desc: "PSH-102 high discharge pressure: shuts the units down" }
+  - { name: DischargeHHSP, role: setpoint, type: REAL, init: 985.0, unit: "psig", desc: "PSHH-102 high-high discharge pressure: station ESD (MAOP 1000 psig; PSV-105 at 1010)" }
+  - { name: DVEqualizeSP, role: setpoint, type: REAL, init: 50.0, unit: "psi", desc: "DV-102 may open only with the discharge header no more than this below the mainline" }
+  - { name: PressurizedDP, role: setpoint, type: REAL, init: 25.0, unit: "psi", desc: "the yard counts as pressurized within this of the upstream line" }
+  - { name: VibAlarmSP, role: setpoint, type: REAL, init: 2.5, unit: "mils", desc: "high vibration alarm" }
+  - { name: VibTripSP, role: setpoint, type: REAL, init: 4.0, unit: "mils", desc: "high vibration shutdown (1 s)" }
+  - { name: T5AlarmSP, role: setpoint, type: REAL, init: 1080.0, unit: "F", desc: "high exhaust temperature alarm" }
+  - { name: T5TripSP, role: setpoint, type: REAL, init: 1150.0, unit: "F", desc: "high exhaust temperature shutdown (2 s)" }
+  - { name: LubeAlarmSP, role: setpoint, type: REAL, init: 25.0, unit: "psig", desc: "low lube oil pressure alarm" }
+  - { name: LubeTripSP, role: setpoint, type: REAL, init: 15.0, unit: "psig", desc: "low lube oil pressure shutdown while turning (3 s)" }
+  - { name: OverspeedSP, role: setpoint, type: REAL, init: 105.0, unit: "%", desc: "overspeed shutdown" }
+  - { name: DischTempAlarmSP, role: setpoint, type: REAL, init: 125.0, unit: "F", desc: "TAH-105 high station discharge temperature (pipe coating limit)" }
+  - { name: DischTempTripSP, role: setpoint, type: REAL, init: 135.0, unit: "F", desc: "TSH-105 shuts the units down (5 s)" }
+  - { name: Fan1OnSP, role: setpoint, type: REAL, init: 105.0, unit: "F", desc: "E-301 fan 1 on" }
+  - { name: Fan1OffSP, role: setpoint, type: REAL, init: 98.0, unit: "F", desc: "E-301 fan 1 off" }
+  - { name: Fan2OnSP, role: setpoint, type: REAL, init: 112.0, unit: "F", desc: "E-301 fan 2 on" }
+  - { name: Fan2OffSP, role: setpoint, type: REAL, init: 104.0, unit: "F", desc: "E-301 fan 2 off" }
+  - { name: DumpOpenSP, role: setpoint, type: REAL, init: 60.0, unit: "%", desc: "LV-110 opens at this scrubber level" }
+  - { name: DumpCloseSP, role: setpoint, type: REAL, init: 20.0, unit: "%", desc: "LV-110 closes at this scrubber level" }
+  - { name: ScrubberHighSP, role: setpoint, type: REAL, init: 75.0, unit: "%", desc: "LAH-110 high scrubber level alarm" }

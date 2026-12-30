@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper machine PM-1 SAMA diagram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1318);--ink:light-dark(#121417,#e8ecef);--mute:light-dark(#5b636b,#9aa5ae);--rule:light-dark(#d5d9dd,#2a333b);--acc:light-dark(#d2361f,#ff7a5c);--sheet:light-dark(#fbfbf9,#121a21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{border-bottom:2px solid var(--ink)}
+.in{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,4.4vw,50px)/1.05 "IBM Plex Sans Condensed",sans-serif;margin:0 0 14px}
+h2{font:600 24px/1.2 "IBM Plex Sans Condensed",sans-serif;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.src{color:var(--mute);font-size:14px}
+code{font:14px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.acc{color:var(--acc)}
+a{color:inherit}
+figure{margin:0}
+.scroll{overflow-x:auto;border:1px solid var(--rule);background:var(--sheet);border-radius:4px}
+.scroll svg{display:block;width:100%;min-width:1080px;height:auto;color:var(--ink)}
+figcaption{margin-top:12px;max-width:80ch;color:var(--mute);font-size:15px}
+.wide{max-width:1680px;margin:0 auto}
+section+section{border-top:1px solid var(--rule)}
+svg text{font-family:"IBM Plex Sans Condensed",sans-serif;fill:currentColor}
+svg .b{fill:var(--sheet);stroke:currentColor;stroke-width:1.6}
+svg .w{fill:none;stroke:currentColor;stroke-width:1.5}
+svg .d{stroke-dasharray:6 4}
+svg .w.a{stroke:var(--acc);stroke-width:2}
+svg .ah{fill:var(--acc)}
+svg .dot{fill:currentColor}svg .dot.a{fill:var(--acc)}
+svg .sym{dominant-baseline:central;font-weight:500}
+svg .bt{font-size:13px;font-weight:600}
+svg .bh{font-size:18px;font-weight:600}
+svg .l{font-size:15px}
+svg .n{font-size:14px;fill:var(--mute)}
+svg .sg{font-size:16px;font-weight:600}
+svg .fl{font-size:13px}
+svg .ft{font-size:16px;font-weight:600;fill:var(--mute)}
+svg .fr{fill:none;stroke:var(--rule);stroke-width:1.5;stroke-dasharray:3 3}
+svg text.acc{fill:var(--acc)}
+.key{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 22px}
+.key li{display:flex;align-items:center;gap:12px;font-size:15px}
+.key svg{width:44px;height:44px;flex:none;color:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0;margin-top:22px;border-top:1px solid var(--rule)}
+.facts div{padding:12px 16px 4px 0}
+.facts b{display:block;font:600 22px/1.2 "IBM Plex Sans Condensed",sans-serif}
+.facts span{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>Paper machine PM-1 control, as a SAMA diagram</h1>
+<p>WIC-401 holds basis weight with the stock valve, and MIC-401 holds moisture by setting the dryer pressure for PIC-301. Each valve moves both qualities, so the decoupler tells each one what the other is about to do. The controllers also <span class="acc">track what the valves are really doing</span>, so changing to automatic, or switching the decoupler, moves nothing.</p>
+<p class="src">Drawn from <code>nautilus/control.fbd</code> (figures 1 and 2) and <code>nautilus/lib/qcs.st</code> (figures 1 and 3). Values are the defaults in <code>nautilus/tags/machine.yaml</code>. The process itself is on the <a href="../pfd/paper_machine_pfd.html">PFD</a>.</p>
+<div class="facts">
+<div><b>0.32, 70 s</b><span>WIC-401 gain and integral</span></div>
+<div><b>18, 90 s</b><span>MIC-401 gain and integral</span></div>
+<div><b>0.45, 20 s</b><span>PIC-301 gain and integral</span></div>
+<div><b>0.023, 14.5</b><span>decoupler gains D12, D21</span></div>
+<div><b>55 %, 306 kPa</b><span>RefStock, RefPress</span></div>
+</div>
+</div></header>
+
+<section class="band"><div class="wide">
+<h2>Figure 1. Basis weight and moisture (control.fbd, QualityOutputs)</h2>
+<figure>
+<div class="scroll">{{FIG1}}</div>
+<figcaption>WIC-401 and MIC-401 run once per scanner pass; PIC-301 runs every 0.5 s. The decoupler is off by default and has no effect on the swapped pair, which exists only for lesson 6. A transfer (T) passes its left input when its dashed signal is true, except at SwapPairing, where true selects the swapped controller. The red lines carry the controller outputs that would reproduce the present valve demands, worked back through the decoupler. The swapped pair tracks the same two signals; those lines are left off. PIC-301 tracks SteamManual when it is off, or 0 % behind a closed XV-301.</figcaption>
+</figure>
+</div></section>
+
+<section class="band"><div class="wide">
+<h2>Figure 2. Production, and which loops run (control.fbd)</h2>
+<figure>
+<div class="scroll">{{FIG2}}</div>
+<figcaption>Production is computed from the posted basis weight, so speed only means tonnes while WIC-401 holds the weight. That is why SIC_Active needs WIC_Active and a fully threaded web. Without them the last speed is held, unless the operator is in manual or the line-up is being set. QcsPermissive comes from <code>protection.ld</code>: it is set once the machine makes paper, stays through a sheet break, and clears on a stop.</figcaption>
+</figure>
+</div></section>
+
+<section class="band"><div class="wide">
+<h2>Figure 3. Inside EventPI and ScanClock (lib/qcs.st)</h2>
+<figure>
+<div class="scroll">{{FIG3}}</div>
+<figcaption>The first run after AUTO takes its own p as the starting point, so the proportional part begins at zero and an old gauge reading cannot kick the valve. The red path is anti-windup by back-calculation: when the output hits a limit, the integral is pushed back by the amount that was cut off. During a sheet break no pass is posted, so EXEC stays false and the output holds; the time step after it is capped at two passes. ScanClock also gives the 0.5 s tick that runs PIC-301 and SIC-401. All times are process seconds.</figcaption>
+</figure>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Symbol key</h2>
+<ul class="key">{{KEY}}</ul>
+</div></section>
+</body>
+</html>

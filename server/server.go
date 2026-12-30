@@ -42,16 +42,18 @@ type source struct {
 }
 
 type block struct {
-	Name     string   `json:"name"`
-	Type     string   `json:"type"`
-	Kind     string   `json:"kind"`
-	Comment  string   `json:"comment,omitempty"`
-	Device   string   `json:"device"`
-	Resource string   `json:"resource"`
-	EI       []string `json:"ei"`
-	EO       []string `json:"eo"`
-	In       []string `json:"in"`
-	Out      []string `json:"out"`
+	Name     string            `json:"name"`
+	Type     string            `json:"type"`
+	Kind     string            `json:"kind"`
+	Comment  string            `json:"comment,omitempty"`
+	Device   string            `json:"device"`
+	Resource string            `json:"resource"`
+	EI       []string          `json:"ei"`
+	EO       []string          `json:"eo"`
+	In       []string          `json:"in"`
+	Out      []string          `json:"out"`
+	At       *[2]int           `json:"at,omitempty"`
+	Params   map[string]string `json:"params,omitempty"`
 }
 
 type network struct {
@@ -65,10 +67,19 @@ type network struct {
 
 func describe(p *project.Project) network {
 	n := network{Name: p.Manifest.Name, App: p.App.Name, Send: p.Manifest.Server.Events, Events: [][2]string{}, Data: [][2]string{}}
-	for _, in := range p.App.Insts {
+	for i, in := range p.App.Insts {
 		pl := p.Place(in.Name)
 		b := block{Name: in.Name, Type: in.Type.Name, Kind: in.Type.Kind.String(), Comment: in.Type.Decl.Comment, Device: pl.Device, Resource: pl.Resource,
 			EI: []string{}, EO: []string{}, In: []string{}, Out: []string{}}
+		if at, ok := p.App.Decl.Layout[strings.ToLower(in.Name)]; ok {
+			b.At = &at
+		}
+		for _, x := range p.App.Decl.Instances[i].Params {
+			if b.Params == nil {
+				b.Params = map[string]string{}
+			}
+			b.Params[x.Name] = x.Value
+		}
 		for _, x := range in.Type.EI {
 			b.EI = append(b.EI, x.Name)
 		}

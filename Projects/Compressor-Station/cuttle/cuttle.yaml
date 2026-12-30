@@ -1,0 +1,22 @@
+# Compressor Station 410: a two-unit, gas-turbine-driven centrifugal compressor station on a natural gas
+# transmission mainline, simulated in Open Industry Project (../oip) and controlled over Modbus TCP.
+#
+#   cuttle check .   compile and cross-check everything
+#   cuttle test .    the acceptance suite (compressor_station_test.yaml), in virtual time
+#   cuttle run .     dashboard on http://127.0.0.1:8081, polling OIP on 127.0.0.1:5020
+#
+#   app.fb       the application: what is connected to what
+#   station.fb   buttons, station sequence, ESD, lead/lag, scrubber and cooler, panel
+#   load.fb      PIC-102 and PIC-101, low select, split range
+#   unit.fb      one compressor unit: sequence, shutdowns, anti-surge
+#   types.st     the structures that travel between them
+name: compressor-station
+server:
+  addr: "127.0.0.1:8081"
+devices:
+  - name: STATION
+    point-files: [tags/io.yaml, tags/station.yaml]
+    driver:
+      type: modbus
+      manifest: modbus_manifest.yaml
+      scan-rate: 50ms

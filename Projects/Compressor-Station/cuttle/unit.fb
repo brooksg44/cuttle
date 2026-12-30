@@ -1,0 +1,500 @@
+(* One gas turbine / centrifugal compressor unit; the application has two.
+
+   REQ, every 100 ms, runs the start/stop sequence, the anti-surge controller and the outputs, and answers CNF.
+   PROT, every 50 ms and on every change of an input, runs only the shutdowns: CMDS carries the commands they allow.
+   A trip reaches the sequence at once, as an event. *)
+FUNCTION_BLOCK CompressorUnit
+EVENT_INPUT
+  REQ WITH In, Yard, SP, Asc, Mode, Start, Stop, StationReady, LoadSpeed, CapacityRecycle, Trips;
+  PROT WITH In, SP, Trips;
+  RESET WITH In, SP, Trips;
+END_EVENT
+EVENT_OUTPUT
+  CNF WITH Out, Step, Loaded, Done, Available;
+  CMDS WITH Cmd, Trip, Alarm, FirstOut;
+END_EVENT
+VAR_INPUT
+  In : UnitIn; Yard : YardIn; SP : UnitSP; Asc : AscSP; Mode : UnitMode;
+  Start, Stop, StationReady : BOOL;       // from the station
+  LoadSpeed, CapacityRecycle : REAL;      // from LoadControl
+  Trips : StationTrips;
+END_VAR
+VAR_OUTPUT
+  Out : UnitOut; Cmd : UnitCmd;
+  Step : INT;
+  Loaded : BOOL; Done : BOOL := TRUE; Available, Trip, Alarm : BOOL;
+  FirstOut : INT;
+END_VAR
+FBS
+  sense : UnitSense;
+  seq : UnitSequencer;
+  prot : UnitProtection;
+  uic : AntiSurge;
+  outs : UnitOutputs;
+END_FBS
+EVENT_CONNECTIONS
+  REQ TO sense.REQ;
+  sense.CNF TO seq.REQ;      // first, so that uic sees the step it ends in
+  sense.CNF TO uic.REQ;
+  uic.CNF TO outs.REQ;
+  outs.CNF TO CNF;
+  PROT TO prot.REQ;
+  RESET TO prot.RESET;
+  seq.CHG TO prot.REQ;       // new requests need permission
+  prot.CNF TO CMDS;
+  prot.CNF TO seq.TRIPPED;
+END_CONNECTIONS
+DATA_CONNECTIONS
+  In TO sense.In;
+  Start TO sense.Start;
+  Stop TO sense.Stop;
+  seq.Step TO sense.Step;
+  sense.StartEdge TO seq.Start;
+  sense.StopReq TO seq.Stop;
+  sense.ET TO seq.ET;
+  sense.LubeHeld TO seq.LubeHeld;
+  sense.CrankHeld TO seq.CrankHeld;
+  In TO seq.In;
+  Yard TO seq.Yard;
+  SP TO seq.SP;
+  StationReady TO seq.StationReady;
+  prot.Trip TO seq.Trip;
+  In TO prot.In;
+  SP TO prot.SP;
+  Trips TO prot.Trips;
+  seq.Want TO prot.Want;
+  seq.Fired TO prot.Fired;
+  seq.FailToLight TO prot.FailToLight;
+  seq.SeqFault TO prot.SeqFault;
+  uic.SurgeAlarm TO prot.SurgeAlarm;
+  In TO uic.In;
+  Asc TO uic.SP;
+  Mode TO uic.Mode;
+  seq.Loaded TO uic.Loaded;
+  CapacityRecycle TO uic.CapacityPos;
+  In TO outs.In;
+  seq.Step TO outs.Step;
+  seq.Loaded TO outs.Loaded;
+  seq.IdleRef TO outs.IdleRef;
+  LoadSpeed TO outs.LoadSpeed;
+  uic.Pos TO outs.ValvePos;
+  uic.Margin TO outs.Margin;
+  prot.Trip TO outs.Trip;
+  prot.Alarm TO outs.Alarm;
+  prot.FirstOut TO outs.FirstOut;
+  outs.Out TO Out;
+  prot.Cmd TO Cmd;
+  seq.Step TO Step;
+  seq.Loaded TO Loaded;
+  outs.Done TO Done;
+  outs.Available TO Available;
+  prot.Trip TO Trip;
+  prot.Alarm TO Alarm;
+  prot.FirstOut TO FirstOut;
+END_CONNECTIONS
+END_FUNCTION_BLOCK
+
+// Times the step, and the two pressures and speeds that must hold; finds the start edge
+FUNCTION_BLOCK UnitSense
+EVENT_INPUT REQ WITH In, Start, Stop, Step; END_EVENT
+EVENT_OUTPUT CNF WITH StartEdge, StopReq, ET, LubeHeld, CrankHeld; END_EVENT
+VAR_INPUT
+  In : UnitIn;
+  Start, Stop : BOOL;    // the station's; the unit's own buttons are in In
+  Step : INT;
+END_VAR
+VAR_OUTPUT
+  StartEdge, StopReq : BOOL;
+  ET : TIME;             // time in the current step
+  LubeHeld : BOOL;       // lube oil pressure good for 5 s of prelube
+  CrankHeld : BOOL;      // crank speed held for 8 s
+END_VAR
+VAR
+  edge : R_TRIG;
+  inStep, lube, crank : TON;
+  was : INT;
+END_VAR
+EC_STATES WAIT; RUN : Sense -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Sense IN ST:
+  edge(CLK := In.PB_Start OR Start);
+  StartEdge := edge.Q;
+  StopReq := NOT In.PB_Stop_NC OR Stop;
+  inStep(IN := Step = was, PT := T#24H);
+  was := Step;
+  ET := inStep.ET;
+  lube(IN := (Step = 1) AND (In.PT_LubeOil >= 20.0), PT := T#5S);
+  crank(IN := (Step = 5) AND (In.SE_Speed >= 20.0), PT := T#8S);
+  LubeHeld := lube.Q;
+  CrankHeld := crank.Q;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* The start and stop sequence. Gas_Pipeline_Control_Processes.md section 2.2. Step numbers are what the panel shows.
+
+      0 STOPPED ──Start──► 1 PRELUBE ──lube ok 5 s──► 2 PURGE ──USV open, 10 s──► 3 PRESSURIZE
+        ──vent closed, case = header──► 4 OPEN_DISCHARGE ──UDV open and the station DV open──► 5 CRANK
+        ──speed ≥ 20 % for 8 s──► 6 IGNITE ──flame──► 7 ACCELERATE ──idle speed──► 8 WARMUP ──20 s──► 9 LOADED_STEP
+      9 ──Stop──► 10 UNLOAD ──at idle──► 11 COOLDOWN ──20 s──► 12 RUNDOWN ──speed < 5 %──► 13 POSTLUBE ──20 s──► 0
+      Stop before light-off (1 to 5) goes straight to POSTLUBE; Stop while fired (6 to 8) to RUNDOWN.
+      Any step ──Trip──► 20 SHUTDOWN: fuel off, valves closed, vent open (blowdown), postlube.
+      20 SHUTDOWN ──trip reset, stopped, postlube done──► 0
+
+   From each state the transitions are tried in order: a shutdown wins, then a stop, then the next step, then the
+   step's time limit. A step that runs out of time raises SeqFault (or FailToLight) and waits there; UnitProtection
+   trips the unit on it. Every output is a request that UnitProtection turns into a command, or refuses.
+
+   Times are shortened for the simulation; a real unit purges, warms up and cools down for minutes. *)
+FUNCTION_BLOCK UnitSequencer
+EVENT_INPUT
+  REQ WITH Start, Stop, Trip, StationReady, In, Yard, SP, ET, LubeHeld, CrankHeld;
+  TRIPPED WITH Trip;
+END_EVENT
+EVENT_OUTPUT CHG WITH Step, Want, IdleRef, Loaded, Fired, FailToLight, SeqFault; END_EVENT
+VAR_INPUT
+  Start : BOOL;           // TRUE for one REQ
+  Stop : BOOL;            // level
+  Trip : BOOL;            // latched shutdown
+  StationReady : BOOL;
+  In : UnitIn; Yard : YardIn; SP : UnitSP;
+  ET : TIME;
+  LubeHeld, CrankHeld : BOOL;
+END_VAR
+VAR_OUTPUT
+  Step : INT;
+  Want : UnitWants;
+  IdleRef : REAL;         // %, speed reference while not loaded
+  Loaded : BOOL;          // the station controls speed, anti-surge controls the valve
+  Fired : BOOL;           // a flame is expected
+  FailToLight, SeqFault : BOOL;
+END_VAR
+VAR CONSTANT
+  STOPPED_SPEED : REAL := 5.0;     // %
+  STARTER_CUTOUT : REAL := 50.0;   // %
+  AT_IDLE : REAL := 2.0;           // % either side of idle
+  EQUALIZED : REAL := 15.0;        // psi, case to header
+END_VAR
+EC_STATES
+  STOPPED : S0, Ask -> CHG;
+  PRELUBE : S1, Ask -> CHG;
+  PURGE : S2, Ask -> CHG;
+  PRESSURIZE : S3, Ask -> CHG;
+  OPEN_DISCHARGE : S4, Ask -> CHG;
+  CRANK : S5, Ask -> CHG;
+  IGNITE : S6, Ask -> CHG;
+  ACCELERATE : S7, Ask -> CHG;
+  SELF_SUSTAINING : DropStarter -> CHG;   // still step 7
+  WARMUP : S8, Ask -> CHG;
+  LOADED_STEP : S9, Ask -> CHG;
+  UNLOAD : S10, Ask -> CHG;
+  COOLDOWN : S11, Ask -> CHG;
+  RUNDOWN : S12, Ask -> CHG;
+  POSTLUBE : S13, Ask -> CHG;
+  SHUTDOWN : S20, Ask -> CHG;
+  LOCKED_OUT : DropLube -> CHG;           // still step 20
+  TIMED_OUT : RaiseFault -> CHG;          // still in the step that did
+  NO_LIGHT : RaiseNoLight -> CHG;         // still step 6
+END_STATES
+EC_TRANSITIONS
+  STOPPED TO PRELUBE := REQ [Start AND StationReady AND NOT Trip AND NOT Stop];
+
+  PRELUBE TO SHUTDOWN := [Trip];
+  PRELUBE TO POSTLUBE := REQ [Stop];
+  PRELUBE TO PURGE := REQ [LubeHeld];
+  PRELUBE TO TIMED_OUT := REQ [ET >= T#20S];
+
+  PURGE TO SHUTDOWN := [Trip];
+  PURGE TO POSTLUBE := REQ [Stop];
+  PURGE TO PRESSURIZE := REQ [In.ZSO_USV AND ET >= T#10S];
+  PURGE TO TIMED_OUT := REQ [ET >= T#30S];
+
+  PRESSURIZE TO SHUTDOWN := [Trip];
+  PRESSURIZE TO POSTLUBE := REQ [Stop];
+  PRESSURIZE TO OPEN_DISCHARGE := REQ [In.ZSC_Vent AND ABS(In.PT_Suction - Yard.PT101_Suction) < EQUALIZED AND ET >= T#2S];
+  PRESSURIZE TO TIMED_OUT := REQ [ET >= T#30S];
+
+  OPEN_DISCHARGE TO SHUTDOWN := [Trip];
+  OPEN_DISCHARGE TO POSTLUBE := REQ [Stop];
+  OPEN_DISCHARGE TO CRANK := REQ [In.ZSO_UDV AND Yard.ZSO102_DV];
+  OPEN_DISCHARGE TO TIMED_OUT := REQ [ET >= T#60S];
+
+  CRANK TO SHUTDOWN := [Trip];
+  CRANK TO POSTLUBE := REQ [Stop];
+  CRANK TO IGNITE := REQ [CrankHeld];
+  CRANK TO TIMED_OUT := REQ [ET >= T#30S];
+
+  IGNITE TO SHUTDOWN := [Trip];
+  IGNITE TO RUNDOWN := REQ [Stop];
+  IGNITE TO ACCELERATE := REQ [In.BE_Flame];
+  IGNITE TO NO_LIGHT := REQ [ET >= T#6S];
+
+  ACCELERATE TO SHUTDOWN := [Trip];
+  ACCELERATE TO RUNDOWN := REQ [Stop];
+  ACCELERATE TO WARMUP := REQ [In.SE_Speed >= SP.IdleSpeedSP - AT_IDLE];
+  ACCELERATE TO TIMED_OUT := REQ [ET >= T#40S];
+  ACCELERATE TO SELF_SUSTAINING := REQ [In.SE_Speed >= STARTER_CUTOUT];
+
+  SELF_SUSTAINING TO SHUTDOWN := [Trip];
+  SELF_SUSTAINING TO RUNDOWN := REQ [Stop];
+  SELF_SUSTAINING TO WARMUP := REQ [In.SE_Speed >= SP.IdleSpeedSP - AT_IDLE];
+  SELF_SUSTAINING TO TIMED_OUT := REQ [ET >= T#40S];
+  SELF_SUSTAINING TO ACCELERATE := REQ [In.SE_Speed < STARTER_CUTOUT];
+
+  WARMUP TO SHUTDOWN := [Trip];
+  WARMUP TO RUNDOWN := REQ [Stop];
+  WARMUP TO LOADED_STEP := REQ [ET >= T#20S];
+
+  LOADED_STEP TO SHUTDOWN := [Trip];
+  LOADED_STEP TO UNLOAD := REQ [Stop];
+
+  UNLOAD TO SHUTDOWN := [Trip];
+  UNLOAD TO COOLDOWN := REQ [In.SE_Speed <= SP.IdleSpeedSP + AT_IDLE OR ET >= T#30S];
+
+  COOLDOWN TO SHUTDOWN := [Trip];
+  COOLDOWN TO RUNDOWN := REQ [ET >= T#20S];
+
+  RUNDOWN TO SHUTDOWN := [Trip];
+  RUNDOWN TO POSTLUBE := REQ [In.SE_Speed < STOPPED_SPEED];
+
+  POSTLUBE TO SHUTDOWN := [Trip];
+  POSTLUBE TO STOPPED := REQ [ET >= T#20S];
+
+  TIMED_OUT TO SHUTDOWN := [Trip];
+  NO_LIGHT TO SHUTDOWN := [Trip];
+
+  SHUTDOWN TO LOCKED_OUT := REQ [In.SE_Speed < STOPPED_SPEED AND ET >= T#20S];
+  LOCKED_OUT TO SHUTDOWN := REQ [In.SE_Speed >= STOPPED_SPEED];
+  LOCKED_OUT TO STOPPED := [NOT Trip];
+END_TRANSITIONS
+ALGORITHM S0 IN ST: Step := 0; END_ALGORITHM
+ALGORITHM S1 IN ST: Step := 1; END_ALGORITHM
+ALGORITHM S2 IN ST: Step := 2; END_ALGORITHM
+ALGORITHM S3 IN ST: Step := 3; END_ALGORITHM
+ALGORITHM S4 IN ST: Step := 4; END_ALGORITHM
+ALGORITHM S5 IN ST: Step := 5; END_ALGORITHM
+ALGORITHM S6 IN ST: Step := 6; END_ALGORITHM
+ALGORITHM S7 IN ST: Step := 7; END_ALGORITHM
+ALGORITHM S8 IN ST: Step := 8; END_ALGORITHM
+ALGORITHM S9 IN ST: Step := 9; END_ALGORITHM
+ALGORITHM S10 IN ST: Step := 10; END_ALGORITHM
+ALGORITHM S11 IN ST: Step := 11; END_ALGORITHM
+ALGORITHM S12 IN ST: Step := 12; END_ALGORITHM
+ALGORITHM S13 IN ST: Step := 13; END_ALGORITHM
+ALGORITHM S20 IN ST: Step := 20; END_ALGORITHM
+ALGORITHM Ask IN ST:
+  Want.Lube := Step >= 1;                        (* and through a shutdown, for the bearings *)
+  Want.USV := (Step >= 2) AND (Step <= 11);
+  Want.UDV := (Step >= 4) AND (Step <= 11);
+  Want.VentClose := (Step >= 3) AND (Step <= 12);
+  Want.Starter := (Step >= 5) AND (Step <= 7);
+  Want.Fuel := (Step >= 6) AND (Step <= 11);
+  Want.Ignitor := Step = 6;
+  Fired := (Step >= 7) AND (Step <= 11);
+  Loaded := Step = 9;
+  FailToLight := FALSE;
+  SeqFault := FALSE;
+  IF (Step = 7) OR (Step = 8) OR (Step = 10) OR (Step = 11) THEN IdleRef := SP.IdleSpeedSP; ELSE IdleRef := 0.0; END_IF;
+END_ALGORITHM
+ALGORITHM DropStarter IN ST: Want.Starter := FALSE; END_ALGORITHM
+ALGORITHM DropLube IN ST: Want.Lube := FALSE; END_ALGORITHM
+ALGORITHM RaiseFault IN ST: SeqFault := TRUE; END_ALGORITHM
+ALGORITHM RaiseNoLight IN ST: FailToLight := TRUE; END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* Shutdowns, first-out, alarms, and the permissives that turn the sequence's requests into commands.
+   Gas_Pipeline_Control_Processes.md section 2.3.
+
+   A shutdown latches (Trip) and holds the unit locked out until RESET, and only once every cause has cleared.
+   The first cause to arrive records its code in FirstOut, so the operator knows which one tripped the unit and not
+   just everything that followed it:
+     1 station ESD           2 high vibration       3 low lube oil        4 high exhaust temperature (T5)
+     5 overspeed             6 flame failure        7 scrubber high-high  8 high discharge pressure (PSH)
+     9 high discharge temp   10 start sequence failure
+   On a shutdown, fuel closes at once, the unit valves close and the case vent opens (blowdown). Lube oil stays on:
+   it protects the bearings while the shaft runs down. *)
+FUNCTION_BLOCK UnitProtection
+EVENT_INPUT
+  REQ WITH In, SP, Trips, Want, Fired, FailToLight, SeqFault, SurgeAlarm;
+  RESET WITH In, SP, Trips, Want, Fired, FailToLight, SeqFault, SurgeAlarm;
+END_EVENT
+EVENT_OUTPUT CNF WITH Trip, Alarm, FirstOut, Cmd; END_EVENT
+VAR_INPUT
+  In : UnitIn; SP : UnitSP; Trips : StationTrips; Want : UnitWants;
+  Fired, FailToLight, SeqFault, SurgeAlarm : BOOL;
+END_VAR
+VAR_OUTPUT Trip, Alarm : BOOL; FirstOut : INT; Cmd : UnitCmd; END_VAR
+VAR CONSTANT
+  FO_NONE : INT := 0;
+  FO_ESD : INT := 1;
+  FO_VIB : INT := 2;
+  FO_LUBE : INT := 3;
+  FO_T5 : INT := 4;
+  FO_OVERSPEED : INT := 5;
+  FO_FLAME : INT := 6;
+  FO_SCRUBBER : INT := 7;
+  FO_PSH : INT := 8;
+  FO_TSH : INT := 9;
+  FO_START : INT := 10;
+  TURNING_SPEED : REAL := 10.0;   // %, above it the bearings need oil
+END_VAR
+VAR
+  vib, lube, t5, flame : TON;
+  turning, overspeed, cause : BOOL;
+END_VAR
+EC_STATES
+  WAIT;
+  CHECK : Detect, Latch, Permit -> CNF;
+  ACK : Detect, Latch, Release, Permit -> CNF;
+END_STATES
+EC_TRANSITIONS
+  WAIT TO CHECK := REQ;
+  WAIT TO ACK := RESET;
+  CHECK TO WAIT := 1;
+  ACK TO WAIT := 1;
+END_TRANSITIONS
+ALGORITHM Detect IN ST:
+  turning := In.SE_Speed >= TURNING_SPEED;
+  vib(IN := In.VT_Vibration >= SP.VibTripSP, PT := T#1S);
+  lube(IN := turning AND (In.PT_LubeOil < SP.LubeTripSP), PT := T#3S);
+  t5(IN := In.TT_T5 >= SP.T5TripSP, PT := T#2S);
+  overspeed := In.SE_Speed >= SP.OverspeedSP;   (* no delay; an overspeed runs away in seconds *)
+  flame(IN := Fired AND NOT In.BE_Flame, PT := T#1S);   (* unburnt gas is flowing *)
+  cause := vib.Q OR lube.Q OR t5.Q OR overspeed OR flame.Q OR FailToLight OR SeqFault
+           OR Trips.ESD OR Trips.ScrubberHH OR Trips.DischargeHigh OR Trips.DischTempHigh;
+  Alarm := (In.VT_Vibration >= SP.VibAlarmSP) OR (In.TT_T5 >= SP.T5AlarmSP)
+           OR (turning AND (In.PT_LubeOil < SP.LubeAlarmSP)) OR SurgeAlarm;
+END_ALGORITHM
+ALGORITHM Latch IN ST:
+  IF FirstOut = FO_NONE THEN
+    IF Trips.ESD THEN FirstOut := FO_ESD;
+    ELSIF vib.Q THEN FirstOut := FO_VIB;
+    ELSIF lube.Q THEN FirstOut := FO_LUBE;
+    ELSIF t5.Q THEN FirstOut := FO_T5;
+    ELSIF overspeed THEN FirstOut := FO_OVERSPEED;
+    ELSIF flame.Q OR FailToLight THEN FirstOut := FO_FLAME;
+    ELSIF Trips.ScrubberHH THEN FirstOut := FO_SCRUBBER;
+    ELSIF Trips.DischargeHigh THEN FirstOut := FO_PSH;
+    ELSIF Trips.DischTempHigh THEN FirstOut := FO_TSH;
+    ELSIF SeqFault THEN FirstOut := FO_START;
+    END_IF;
+  END_IF;
+  IF cause THEN Trip := TRUE; END_IF;
+END_ALGORITHM
+ALGORITHM Release IN ST:
+  IF NOT cause THEN
+    Trip := FALSE;
+    FirstOut := FO_NONE;
+  END_IF;
+END_ALGORITHM
+ALGORITHM Permit IN ST:
+  (* Trip covers a station ESD: it is a cause *)
+  Cmd.LubePumpCmd := Want.Lube;   (* never refused *)
+  Cmd.USV_OpenCmd := Want.USV AND NOT Trip;
+  Cmd.UDV_OpenCmd := Want.UDV AND NOT Trip;
+  Cmd.Vent_CloseCmd := Want.VentClose AND NOT Trip;
+  Cmd.StarterCmd := Want.Starter AND NOT Trip;
+  Cmd.FuelValveCmd := Want.Fuel AND NOT Trip;
+  Cmd.IgnitorCmd := Want.Ignitor AND NOT Trip;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* UIC: anti-surge control. Gas_Pipeline_Control_Processes.md section 2.5.
+
+   The operating point is where the compressor sits on its map: head from the pressure ratio, and flow from the flow
+   element at the compressor suction. The surge line is the least flow the compressor can hold at that head:
+       head          hn  = (Pd/Ps - 1) / (RMAX - 1)                (absolute pressures)
+       surge flow    Qsl = KSL x sqrt(hn) x Ps/PREF                (MMSCFD at standard conditions)
+       margin        M   = (Q / Qsl - 1) x 100 %                   0 % is on the surge line
+   A PI controller holds the margin at the control line (ASC_ControlMargin, 10 %) by opening the recycle valve, which
+   sends gas from the discharge back to the suction so the compressor sees more flow. If the margin still drops below
+   the recovery line (ASC_RecoveryMargin), the valve steps fully open for 3 s, faster than PI can move it. While the
+   unit is not loaded the valve stays fully open. CapacityPos is the station's capacity recycle: the valve opens to the
+   larger of the two. *)
+FUNCTION_BLOCK AntiSurge
+EVENT_INPUT REQ WITH In, SP, Mode, Loaded, CapacityPos, DT; END_EVENT
+EVENT_OUTPUT CNF WITH Pos, Margin, SurgeAlarm, Recovering; END_EVENT
+VAR_INPUT
+  In : UnitIn; SP : AscSP; Mode : UnitMode;
+  Loaded : BOOL;
+  CapacityPos : REAL;          // % open
+  DT : REAL := 0.1;            // s, how often REQ comes
+END_VAR
+VAR_OUTPUT
+  Pos : REAL := 100.0;         // % open
+  Margin : REAL := 100.0;      // %
+  SurgeAlarm : BOOL;           // loaded and left of the surge line
+  Recovering : BOOL;           // the recovery step is holding the valve open
+END_VAR
+VAR CONSTANT
+  ATM : REAL := 14.7;          // psi
+  RMAX_1 : REAL := 0.8;        // the map's shut-off pressure ratio, less one
+  KSL : REAL := 168.0;         // surge-line flow coefficient, MMSCFD
+  PREF : REAL := 615.0;        // map reference suction pressure, psia
+END_VAR
+VAR
+  psAbs, head, surgeFlow : REAL;
+  recover : TOF;
+  uic : PID;
+  forced : BOOL;
+END_VAR
+EC_STATES WAIT; RUN : OperatingPoint, Recovery, Control -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM OperatingPoint IN ST:
+  psAbs := In.PT_Suction + ATM;
+  head := ((In.PT_Discharge + ATM) / MAX(psAbs, 1.0) - 1.0) / RMAX_1;
+  surgeFlow := KSL * SQRT(MAX(head, 0.001)) * psAbs / PREF;
+  Margin := LIMIT(-50.0, (In.FT_Flow / MAX(surgeFlow, 1.0) - 1.0) * 100.0, 200.0);
+END_ALGORITHM
+ALGORITHM Recovery IN ST:
+  recover(IN := Loaded AND (Margin < SP.ASC_RecoveryMargin), PT := T#3S);
+  Recovering := recover.Q;
+  SurgeAlarm := Loaded AND (Margin < 0.0);
+  forced := NOT Loaded OR recover.Q;
+END_ALGORITHM
+ALGORITHM Control IN ST:
+  (* reverse acting: margin below the control line opens the valve. In MANUAL, or forced, the PID tracks CV_MAN, so the
+     return to AUTO is bumpless. It sees the margin clipped to a band around the control line: the builtin integrates
+     only when the step keeps its output inside the limits, so a huge error (margin 200 %) would park the valve a few %
+     open. CV_MIN is a little below shut, so a stalled integral still reads closed *)
+  uic(AUTO := Mode.ASC_Auto AND NOT forced, PV := LIMIT(-20.0, Margin, 40.0), SP := SP.ASC_ControlMargin,
+      KP := SP.ASC_Kp, KI := SP.ASC_Ki, CV_MAN := SEL(forced, Mode.ASC_ManualPos, 100.0), CV_MIN := -5.0,
+      CV_MAX := 100.0, DIRECT := FALSE, DT := DT);
+  Pos := MAX(MAX(uic.CV, 0.0), CapacityPos);
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// The unit's analog commands, lamps and displays
+FUNCTION_BLOCK UnitOutputs
+EVENT_INPUT REQ WITH In, Step, Loaded, IdleRef, LoadSpeed, ValvePos, Margin, Trip, Alarm, FirstOut; END_EVENT
+EVENT_OUTPUT CNF WITH Out, Done, Available; END_EVENT
+VAR_INPUT
+  In : UnitIn;
+  Step, FirstOut : INT;
+  Loaded, Trip, Alarm : BOOL;
+  IdleRef, LoadSpeed, ValvePos, Margin : REAL;
+END_VAR
+VAR_OUTPUT
+  Out : UnitOut;
+  Done : BOOL := TRUE;    // stopped or shut down
+  Available : BOOL;       // stopped and not shut down: may be started
+END_VAR
+EC_STATES WAIT; RUN : Pack -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Pack IN ST:
+  (* loaded: the station's speed; starting or stopping: the sequence's idle *)
+  Out.SpeedRef := SEL(Loaded, IdleRef, LoadSpeed);
+  Out.ASV_CloseDemand := 100.0 - ValvePos;   (* the valve fails open, so the wire carries how much to CLOSE it *)
+  Out.L_Running := (Step >= 1) AND (Step <= 13);
+  Out.L_Loaded := Loaded;
+  Out.L_Alarm := Alarm;
+  Out.L_Shutdown := Trip;
+  Out.L_Recycle := In.ZT_ASV > 5.0;
+  Out.D_Speed := REAL_TO_INT(In.SE_Speed);
+  Out.D_ASV := REAL_TO_INT(In.ZT_ASV);
+  Out.D_Margin := REAL_TO_INT(Margin);
+  Out.D_Step := Step;
+  Out.D_FirstOut := FirstOut;
+  Done := (Step = 0) OR (Step = 20);
+  Available := (Step = 0) AND NOT Trip;
+END_ALGORITHM
+END_FUNCTION_BLOCK

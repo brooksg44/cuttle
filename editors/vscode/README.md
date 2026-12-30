@@ -7,9 +7,19 @@ with `cuttle lsp`.
 - **Errors as you type**, in `.fb` files, `cuttle.yaml` and `.st` libraries.
 - **Go to definition, hover, completion and outline**, across files, into the
   built-in blocks, and from `POINT := 'Name'` to the manifest.
-- **Diagrams** (*cuttle: Show Diagram*): the application, a composite, or a
-  block's execution control chart. They follow the text and the cursor, and
-  clicking an element goes to its source. Double-click a block to open its type.
+- **Visual editor** (*cuttle: Open Visual Editor*, or the diagram button above a
+  `.fb` file) for the application, composites and execution control charts:
+  - Drag a block or state to move it. Drag from pin to pin to connect; pins that
+    can't be connected are refused with the reason.
+  - *Add block* and *New type*, or double-click an empty spot. Double-click a block
+    to open its type.
+  - The side panel edits what's selected: name, type, parameters, device, state
+    actions, transition conditions, algorithms, and a type's inputs and outputs.
+  - Delete, Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z and Cmd/Ctrl+S work as usual.
+
+  It edits the text file, changing only the lines involved, and follows changes
+  you make in the text. While the file has a syntax error it shows the last good
+  picture and doesn't edit.
 - **Live values** while the project runs: states, event counts and data beside
   the application's lines, and in the diagram.
 - **Tests** from `*_test.yaml` in the Testing view.

@@ -1,4 +1,5 @@
 src/**
+media/**
 test/**
 node_modules/**
 build.mjs

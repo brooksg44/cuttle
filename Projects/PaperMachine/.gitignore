@@ -1,0 +1,14 @@
+# Controller audit logs, written at run time
+audit/
+
+# OPC UA certificate and private key
+pki/
+
+# OS / Python / Node / logs
+.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+*.log
+.env

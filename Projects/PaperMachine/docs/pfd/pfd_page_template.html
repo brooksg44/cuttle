@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper machine PM-1 PFD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1318);--ink:light-dark(#121417,#e8ecef);--mute:light-dark(#5b636b,#9aa5ae);--rule:light-dark(#d5d9dd,#2a333b);--acc:light-dark(#1d5fd1,#7fb0ff);--sheet:light-dark(#ffffff,#121a21);--liq:light-dark(#cfe0f6,#23384f);--eq:light-dark(#eef1f4,#1b252e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{border-bottom:2px solid var(--ink)}
+.in{max-width:1240px;margin:0 auto}
+.wide{max-width:1680px;margin:0 auto}
+h1{font:600 clamp(32px,4.4vw,50px)/1.05 "IBM Plex Sans Condensed",sans-serif;margin:0 0 14px}
+h2{font:600 24px/1.2 "IBM Plex Sans Condensed",sans-serif;margin:0 0 12px}
+p{margin:0 0 12px;max-width:72ch}
+.src{color:var(--mute);font-size:14px}
+code{font:14px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+figure{margin:0}
+.scroll{overflow-x:auto;border:1px solid var(--rule);background:var(--sheet);border-radius:4px}
+.scroll svg{display:block;width:100%;min-width:1080px;height:auto;color:var(--ink)}
+figcaption{margin-top:12px;max-width:80ch;color:var(--mute);font-size:15px}
+section+section{border-top:1px solid var(--rule)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td{border-top:1px solid var(--rule);padding:8px 12px 8px 0;vertical-align:top}
+td:first-child{white-space:nowrap}
+th{text-align:left;font-weight:600;padding:0 12px 6px 0}
+td span{color:var(--mute);font-size:14px}
+.str td:nth-child(n+3),.str th:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+a{color:var(--acc)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:22px;border-top:1px solid var(--rule)}
+.facts div{padding:12px 16px 4px 0}
+.facts b{display:block;font:600 22px/1.2 "IBM Plex Sans Condensed",sans-serif}
+.facts span{font-size:14px;color:var(--mute)}
+svg text{font-family:"IBM Plex Sans Condensed",sans-serif;fill:currentColor}
+svg .p{fill:none;stroke:currentColor;stroke-width:2.6}
+svg .u{fill:none;stroke:currentColor;stroke-width:1.4}
+svg .dsh{stroke-dasharray:5 4}
+svg .sig{fill:none;stroke:var(--acc);stroke-width:1.5;stroke-dasharray:6 4}
+svg .b{fill:var(--sheet);stroke:currentColor;stroke-width:1.6}
+svg .bk{fill:currentColor;stroke:currentColor;stroke-width:1}
+svg .v{fill:var(--eq);stroke:currentColor;stroke-width:2.2}
+svg .eqp{fill:var(--eq);stroke:currentColor;stroke-width:2.2}
+svg .liq{fill:var(--liq);stroke:none}
+svg .shaft{stroke:currentColor;stroke-width:5}
+svg .dot{fill:currentColor}
+svg .st{fill:var(--sheet);stroke:var(--acc);stroke-width:1.6}
+svg .sn{font-size:13px;font-weight:600;fill:var(--acc)}
+svg .bt{font-size:12px;font-weight:600}
+svg .eq{font-size:17px;font-weight:600}
+svg .tag{font-size:15px;font-weight:500}
+svg .n{font-size:14px;fill:var(--mute)}
+svg .l{font-size:15px}
+/*end svg*/
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>Paper machine PM-1 process flow diagram</h1>
+<p>Thick stock is spread on the wire, drained, pressed and dried into paper. Two handles set its quality: the stock valve NCV-101 decides how much fiber goes in, and the steam valve SCV-301 decides how much water comes out. One gauge at the dry end, QT-401, measures both results.</p>
+<p class="src">Drawn from <code>README.md</code>, <code>nautilus/tags/io.yaml</code> and the process model in <code>oip/parts/user.paper-machine/behavior.js</code>. Conditions are that model's design point.</p>
+<div class="facts">
+<div><b>80 g/m²</b><span>basis weight setpoint, WIC-401</span></div>
+<div><b>5.5 %</b><span>moisture setpoint, MIC-401</span></div>
+<div><b>306 kPa</b><span>group 2 steam pressure, PIC-301</span></div>
+<div><b>38.4 t/h</b><span>production setpoint, SIC-401</span></div>
+<div><b>1,000 m/min</b><span>speed, 8 m wide</span></div>
+</div>
+</div></header>
+
+<section class="band"><div class="wide">
+<figure>
+<div class="scroll">{{SVG}}</div>
+<figcaption>Heavy lines are the main streams; thin lines are steam branches, condensate and instrument connections. Blue diamonds are stream numbers, and blue dashed lines are the control loops. FC marks valves that fail closed. MIC-401 does not move the steam valve itself: it sets the pressure that PIC-301 holds. The decoupler between WIC-401 and MIC-401 is on the <a href="../sama/paper_machine_sama.html">SAMA diagram</a>. Shell temperatures and the web break detector are left off for clarity.</figcaption>
+</figure>
+</div></section>
+
+<section class="band"><div class="in cols">
+<div><h2>Equipment</h2><table><tbody>{{EQUIP}}</tbody></table></div>
+<div><h2>Streams, kg/min</h2><table class="str"><tbody>{{STREAMS}}</tbody></table></div>
+</div></section>
+</body>
+</html>

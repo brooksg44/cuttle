@@ -46,6 +46,25 @@ exports.run = async () => {
     assert.equal(diagram.drawn.error, undefined);
     await vscode.window.showTextDocument(app, vscode.ViewColumn.One);
   });
+  await step('visual edits change the text, and undo, redo and save', async () => {
+    await vscode.commands.executeCommand('cuttle.showDiagram');
+    await until('network', () => diagram.model.name === 'TankApp');
+    const yaml = await vscode.workspace.openTextDocument(file('cuttle.yaml')), before = [app.getText(), yaml.getText()];
+    await diagram.receive({ type: 'edit', ops: [{ do: 'addBlock', name: 'é1', type: 'E_SPLIT' }] });
+    assert.deepEqual([app.getText(), yaml.getText()], before, 'a refused edit changed something');
+    await diagram.receive({ type: 'edit', ops: [{ do: 'addBlock', name: 'fan', type: 'E_SPLIT' }, { do: 'layout', layout: { fan: [40, 50] } }] });
+    assert.match(app.getText(), /fan : E_SPLIT;[^]*fan 40,50/); assert.match(yaml.getText(), /fan: CTRL/);
+    assert.ok(diagram.model.blocks.some(b => b.name === 'fan'));
+    await diagram.receive({ type: 'edit', ops: [{ do: 'renameBlock', name: 'fan', to: 'fan2' }] });
+    const after = [app.getText(), yaml.getText()];
+    await diagram.receive({ type: 'undo' }); await diagram.receive({ type: 'undo' });
+    assert.deepEqual([app.getText(), yaml.getText()], before);
+    await diagram.receive({ type: 'redo' }); await diagram.receive({ type: 'redo' });
+    assert.deepEqual([app.getText(), yaml.getText()], after);
+    await diagram.receive({ type: 'undo' }); await diagram.receive({ type: 'undo' });
+    await diagram.receive({ type: 'save' });
+    assert.ok(!app.isDirty && !yaml.isDirty);
+  });
   await step('live values', async () => {
     const p = cp.spawn(process.env.CUTTLE_CLI, ['run', ws]);
     try {

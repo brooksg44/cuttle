@@ -199,6 +199,7 @@ type Engine struct {
 	version  uint64
 	trace    []Trace
 	halted   map[string]bool
+	late     []func()     // run once the current reaction's point writes are all in
 	busy     atomic.Int64 // UnixMilli when the current turn began, 0 when idle
 }
 
@@ -322,7 +323,7 @@ func (e *Engine) build(path string, d compile.Instance, res *resource) (*inst, e
 	e.byPath[compile.Key(path)] = in
 	switch t.Kind {
 	case lang.Service:
-		f := services[compile.Key(t.Name)]
+		f := serviceFor(t)
 		if f == nil {
 			return nil, fmt.Errorf("%s: SERVICE type %s has no Go implementation (runtime.Register)", path, t.Name)
 		}
@@ -578,6 +579,13 @@ func (e *Engine) setPoint(p *point, v ir.Value) {
 func (e *Engine) drain() {
 	for busy := true; busy; {
 		busy = false
+		for len(e.late) > 0 {
+			f := e.late
+			e.late = nil
+			for _, g := range f {
+				g()
+			}
+		}
 		for _, r := range e.res {
 			if len(r.queue) == 0 {
 				continue
@@ -593,6 +601,7 @@ func (e *Engine) drain() {
 				e.fault(r, it.to.path+": "+err.Error())
 			}
 		}
+		busy = busy || len(e.late) > 0
 	}
 }
 
@@ -840,19 +849,35 @@ func (e *Engine) setInputs(device string, in map[string]any) (err error) {
 }
 
 // SetPoint writes a point from outside the application.
-func (e *Engine) SetPoint(name string, a any) (err error) {
+func (e *Engine) SetPoint(name string, a any) error {
+	return e.SetPoints(map[string]any{name: a})
+}
+
+// SetPoints writes several points as one change: every value is in place
+// before any block reacts. If one is wrong, none is written.
+func (e *Engine) SetPoints(m map[string]any) (err error) {
+	names := make([]string, 0, len(m))
+	for n := range m {
+		names = append(names, n)
+	}
+	sort.Strings(names)
 	e.Post(func() {
-		p := e.points[compile.Key(name)]
-		if p == nil {
-			err = fmt.Errorf("no point %s", name)
-			return
+		vals := make([]ir.Value, len(names))
+		for i, n := range names {
+			p := e.points[compile.Key(n)]
+			if p == nil {
+				err = errors.Join(err, fmt.Errorf("no point %s", n))
+				continue
+			}
+			v, x := compile.FromAny(p.Type, m[n])
+			if x != nil {
+				err = errors.Join(err, fmt.Errorf("%s: %w", n, x))
+			}
+			vals[i] = v
 		}
-		v, x := compile.FromAny(p.Type, a)
-		if x != nil {
-			err = fmt.Errorf("%s: %w", name, x)
-			return
+		for i := 0; err == nil && i < len(names); i++ {
+			e.setPoint(e.points[compile.Key(names[i])], vals[i])
 		}
-		e.setPoint(p, v)
 	})
 	return err
 }

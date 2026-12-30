@@ -1,0 +1,204 @@
+(* The machine: sequence, protection, alarms. *)
+
+(* Start, thread, run, and recover from a sheet break. The chart only asks (RunReq, ThreadReq); MachineProtection decides.
+
+   START runs the drive, the stock pump and the steam, waits for speed, pressure and stock to settle, and threads the
+   web by itself. After a break the machine keeps running with nothing on the dryers, the quality loops hold their last
+   outputs, and THREAD brings the web back.
+
+   LineUp skips the start-up: the simulated machine jumps to the design line-up, already making paper.
+
+   A stop or a trip wins over everything else, so it is tried first out of every state. *)
+FUNCTION_BLOCK MachineSequence
+EVENT_INPUT
+  REQ WITH Machine, Trip, LineUp, Settled;
+  START WITH Trip;
+  STOP;
+  THREAD;
+END_EVENT
+EVENT_OUTPUT CHG WITH Step, RunReq, ThreadReq, Permissive; STARTING_UP; END_EVENT
+VAR_INPUT
+  Machine : MachineIn;
+  Trip, LineUp : BOOL;
+  Settled : BOOL;            // speed and pressure have been good for SettleTimeSP
+END_VAR
+VAR_OUTPUT
+  Step : INT;                // 0 stopped, 1 starting, 2 threading, 3 making paper, 4 sheet break
+  RunReq, ThreadReq : BOOL;
+  Permissive : BOOL;         // the quality loops may run: from the first paper until a stop, through any break
+END_VAR
+EC_STATES
+  STOPPED : ToStopped -> CHG;
+  STARTING : ToStarting -> CHG, -> STARTING_UP;
+  THREADING : ToThreading -> CHG;
+  MAKING_PAPER : ToMakingPaper -> CHG;
+  SHEET_BREAK : ToSheetBreak -> CHG;
+END_STATES
+EC_TRANSITIONS
+  STOPPED TO STARTING := START [NOT Trip];
+  STOPPED TO MAKING_PAPER := [LineUp AND NOT Trip];
+
+  STARTING TO STOPPED := STOP;
+  STARTING TO STOPPED := [Trip];
+  STARTING TO MAKING_PAPER := [LineUp];
+  STARTING TO THREADING := REQ [Settled];
+
+  THREADING TO STOPPED := STOP;
+  THREADING TO STOPPED := [Trip];
+  THREADING TO MAKING_PAPER := [LineUp];
+  THREADING TO MAKING_PAPER := REQ [Machine.ZS403_Threaded];
+
+  MAKING_PAPER TO STOPPED := STOP;
+  MAKING_PAPER TO STOPPED := [Trip];
+  MAKING_PAPER TO SHEET_BREAK := REQ [NOT Machine.XS402_SheetAtReel AND NOT LineUp];
+
+  SHEET_BREAK TO STOPPED := STOP;
+  SHEET_BREAK TO STOPPED := [Trip];
+  SHEET_BREAK TO MAKING_PAPER := [LineUp];
+  SHEET_BREAK TO THREADING := THREAD;
+END_TRANSITIONS
+ALGORITHM ToStopped IN ST: Step := 0; RunReq := FALSE; ThreadReq := FALSE; Permissive := FALSE; END_ALGORITHM
+ALGORITHM ToStarting IN ST: Step := 1; RunReq := TRUE; ThreadReq := FALSE; Permissive := FALSE; END_ALGORITHM
+ALGORITHM ToThreading IN ST: Step := 2; RunReq := TRUE; ThreadReq := TRUE; END_ALGORITHM
+ALGORITHM ToMakingPaper IN ST: Step := 3; RunReq := TRUE; ThreadReq := FALSE; Permissive := TRUE; END_ALGORITHM
+ALGORITHM ToSheetBreak IN ST: Step := 4; RunReq := TRUE; ThreadReq := FALSE; END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// Counts process seconds with speed and pressure both good, while starting
+FUNCTION_BLOCK SettleTimer
+EVENT_INPUT REQ WITH Step, Machine, L, SpeedCmd, PressSP, Speed, DT; END_EVENT
+EVENT_OUTPUT CNF WITH Settled, Seconds; END_EVENT
+VAR_INPUT
+  Step : INT; Machine : MachineIn; L : Limits;
+  SpeedCmd, PressSP : REAL;
+  Speed : INT := 1;          // simulation speed, times real time
+  DT : REAL := 0.02;         // s, how often REQ comes
+END_VAR
+VAR_OUTPUT Settled : BOOL; Seconds : REAL; END_VAR
+EC_STATES WAIT; RUN : Count -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Count IN ST:
+  (* the stock needs about three of its own lags to reach the wire after the valve opens *)
+  IF Step = 1 AND ABS(Machine.ST401_Speed - SpeedCmd) < 20.0 AND ABS(Machine.PT301_Dryer - PressSP) < 15.0 THEN
+    Seconds := Seconds + DT * INT_TO_REAL(Speed);
+  ELSE
+    Seconds := 0.0;
+  END_IF;
+  Settled := Seconds >= L.SettleTimeSP;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* Trips and permissives. Every output is de-energize-to-safe: with no command the drive coasts down, the stock pump
+   stops and the steam block valve closes. If this controller stops, OIP drops the outputs and the machine does the same
+   by itself. REQ comes every 50 ms and on every change of an input or a request. *)
+FUNCTION_BLOCK MachineProtection
+EVENT_INPUT
+  REQ WITH Machine, Panel, RunReq, ThreadReq, LineUp;
+  RESET WITH Machine, Panel, RunReq, ThreadReq, LineUp;
+END_EVENT
+EVENT_OUTPUT CNF WITH Trip, FirstOut, Cmd, Steam, Pump, Drive; END_EVENT
+VAR_INPUT Machine : MachineIn; Panel : PanelIn; RunReq, ThreadReq, LineUp : BOOL; END_VAR
+VAR_OUTPUT
+  Trip : BOOL;
+  FirstOut : INT;            // 1 E-stop, 2 drive, 3 stock pump
+  Cmd : MachineCmd;
+  Steam, Pump, Drive : BOOL; // Cmd's, for the loops
+END_VAR
+VAR CONSTANT
+  FO_NONE : INT := 0;
+  FO_ESTOP : INT := 1;
+  FO_DRIVE : INT := 2;
+  FO_PUMP : INT := 3;
+END_VAR
+VAR
+  driveTmr, pumpTmr : TON;
+  cause, running : BOOL;
+END_VAR
+EC_STATES
+  WAIT;
+  CHECK : Detect, Latch, Permit -> CNF;
+  ACK : Detect, Latch, Release, Permit -> CNF;
+END_STATES
+EC_TRANSITIONS
+  WAIT TO CHECK := REQ;
+  WAIT TO ACK := RESET;
+  CHECK TO WAIT := 1;
+  ACK TO WAIT := 1;
+END_TRANSITIONS
+ALGORITHM Detect IN ST:
+  (* told to run, and no answer *)
+  driveTmr(IN := Drive AND NOT Machine.M401_Running AND NOT LineUp, PT := T#10S);
+  pumpTmr(IN := Pump AND NOT Machine.P101_Running AND NOT LineUp, PT := T#5S);
+  (* the E-stop is normally closed, so a press or a broken wire reads FALSE *)
+  cause := NOT Panel.PB_EStop_NC OR driveTmr.Q OR pumpTmr.Q;
+END_ALGORITHM
+ALGORITHM Latch IN ST:
+  IF FirstOut = FO_NONE THEN
+    IF NOT Panel.PB_EStop_NC THEN FirstOut := FO_ESTOP;
+    ELSIF driveTmr.Q THEN FirstOut := FO_DRIVE;
+    ELSIF pumpTmr.Q THEN FirstOut := FO_PUMP;
+    END_IF;
+  END_IF;
+  IF cause THEN Trip := TRUE; END_IF;
+END_ALGORITHM
+ALGORITHM Release IN ST:
+  IF NOT cause THEN
+    Trip := FALSE;
+    FirstOut := FO_NONE;
+  END_IF;
+END_ALGORITHM
+ALGORITHM Permit IN ST:
+  Drive := RunReq AND NOT Trip;
+  (* no stock onto a stopped wire, and no steam into cylinders that are not turning: they would heat on one side and
+     bow. The line-up jump starts them together *)
+  running := Machine.M401_Running OR LineUp;
+  Pump := RunReq AND NOT Trip AND running;
+  Steam := RunReq AND NOT Trip AND running;
+  Cmd.M401_DriveRunCmd := Drive;
+  Cmd.P101_StockPumpCmd := Pump;
+  Cmd.XV301_SteamOpenCmd := Steam;
+  Cmd.ThreadCmd := ThreadReq AND NOT Trip AND Machine.M401_Running AND Machine.P101_Running;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// Quality and machine alarms
+FUNCTION_BLOCK MachineAlarms
+EVENT_INPUT REQ WITH Machine, Gauge, G, L, Step, SteamDemand, SteamOpen; END_EVENT
+EVENT_OUTPUT
+  CNF WITH WeightOffSpec, MoistOffSpec, SheetTooWet, SheetTooDry, ShellHot, SteamAtLimit, HeaderLow, SheetBreak, Quality,
+    Condition;
+END_EVENT
+VAR_INPUT
+  Machine : MachineIn; Gauge : GaugeIn; G : Grade; L : Limits;
+  Step : INT;
+  SteamDemand : REAL;        // %
+  SteamOpen : BOOL;
+END_VAR
+VAR_OUTPUT
+  WeightOffSpec, MoistOffSpec : BOOL;
+  SheetTooWet : BOOL;        // it will not run through the calender
+  SheetTooDry : BOOL;        // brittle: it breaks
+  ShellHot : BOOL;           // hot shells pick fibers off the sheet
+  SteamAtLimit : BOOL;       // PIC-301 has nothing left to give, and moisture is about to be lost
+  HeaderLow, SheetBreak : BOOL;
+  Quality, Condition : BOOL; // the sheet, or the machine, is in trouble
+END_VAR
+VAR paper, limit : TON; END_VAR
+EC_STATES WAIT; RUN : Judge -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Judge IN ST:
+  (* the gauge has sheet under it, so its readings mean something *)
+  paper(IN := Step = 3 AND Machine.XS402_SheetAtReel, PT := T#2S);
+  WeightOffSpec := paper.Q AND (ABS(Gauge.QT401_BasisWeight - G.WeightSP) > G.WeightTol);
+  MoistOffSpec := paper.Q AND (ABS(Gauge.QT401_Moisture - G.MoistSP) > G.MoistTol);
+  SheetTooWet := paper.Q AND (Gauge.QT401_Moisture >= L.WetLimitSP);
+  SheetTooDry := paper.Q AND (Gauge.QT401_Moisture <= L.DryLimitSP);
+  ShellHot := Machine.TT312_Shell2 >= L.ShellHighSP;
+  limit(IN := SteamDemand >= L.SteamLimitSP, PT := T#2S);
+  SteamAtLimit := limit.Q;
+  HeaderLow := (Machine.PT300_Header <= L.HeaderLowSP) AND SteamOpen;
+  SheetBreak := Step = 4;
+  Quality := WeightOffSpec OR MoistOffSpec OR SheetTooWet OR SheetTooDry;
+  Condition := ShellHot OR SteamAtLimit OR HeaderLow;
+END_ALGORITHM
+END_FUNCTION_BLOCK

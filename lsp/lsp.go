@@ -31,6 +31,7 @@ type server struct {
 	docs     map[string]string // open buffers, by absolute path
 	projects map[string]*state // by root directory
 	dirty    map[string]bool
+	structs  string // text of stdlib.StructFile, for the project last checked
 }
 
 // state is what is known of one project. files keeps the last good parse of
@@ -40,6 +41,8 @@ type state struct {
 	files     map[string][]*lang.Type
 	types     map[string]*lang.Type
 	proj      *project.Project // last that loaded; may have errors
+	lib       []compile.Source
+	broken    map[string]bool // files whose last text didn't parse
 	published map[string]bool
 }
 
@@ -204,11 +207,19 @@ func (s *server) check(k string) error {
 			st.proj, diags, srcs = p, p.Diags, p.Sources
 		}
 	}
+	st.lib = stdlib.Sources()
+	if st.proj != nil {
+		st.lib = st.proj.Lib
+		s.structs = st.lib[len(st.lib)-1].Text
+	}
 	live := map[string]bool{}
-	for _, src := range append(stdlib.Sources(), srcs...) {
+	st.broken = map[string]bool{}
+	for _, src := range append(st.lib[:len(st.lib):len(st.lib)], srcs...) {
 		live[src.File] = true
 		if ts, err := lang.Parse(src.File, src.Text); err == nil {
 			st.files[src.File] = ts
+		} else {
+			st.broken[src.File] = true
 		}
 	}
 	st.types = map[string]*lang.Type{}
@@ -264,7 +275,10 @@ func (s *server) text(path string) string {
 	return string(b)
 }
 
-func stdText(file string) string {
+func (s *server) stdText(file string) string {
+	if file == stdlib.StructFile {
+		return s.structs
+	}
 	for _, x := range stdlib.Sources() {
 		if x.File == file {
 			return x.Text
@@ -275,7 +289,7 @@ func stdText(file string) string {
 
 func (s *server) fileText(st *state, file string) string {
 	if strings.HasPrefix(file, "stdlib/") {
-		return stdText(file)
+		return s.stdText(file)
 	}
 	return s.text(filepath.Join(st.root, filepath.FromSlash(file)))
 }
@@ -358,7 +372,7 @@ func (s *server) request(m *message) (any, error) {
 	case "shutdown":
 		return nil, nil
 	case "cuttle/stdlib":
-		return stdText(strings.TrimPrefix(p.TextDocument.URI, stdScheme)), nil
+		return s.stdText(strings.TrimPrefix(p.TextDocument.URI, stdScheme)), nil
 	}
 	path := toPath(p.TextDocument.URI)
 	k := key(path)
@@ -402,6 +416,8 @@ func (s *server) request(m *message) (any, error) {
 		return s.symbols(st, file, text), nil
 	case "cuttle/diagram":
 		return diagram(st, file, p.Name, p.Position.Line+1), nil
+	case "cuttle/edit":
+		return s.edit(st, file, m.Params), nil
 	case "cuttle/live":
 		return live(st, file), nil
 	}

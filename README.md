@@ -76,7 +76,9 @@ How it executes:
 E_SWITCH E_DEMUX E_SR E_RS E_D_FF E_R_TRIG E_F_TRIG E_CTU`, and
 `READ_x`/`WRITE_x` for points of type `BOOL INT DINT UINT UDINT REAL LREAL TIME
 STRING`.
-Most are written in cuttle itself: [stdlib/events.fb](stdlib/events.fb).
+A structure in a `.st` file gives you `READ_Name` and `WRITE_Name` as well: with
+`PREFIX := 'U1_'`, field `Speed` is the point `U1_Speed`, and fields that change
+together arrive as one event. Most blocks are written in cuttle itself: [stdlib/events.fb](stdlib/events.fb).
 
 ## Distribution
 
@@ -126,7 +128,8 @@ tags:
 ```
 
 Every tag is then a point: use it with `READ_x(POINT := 'Level')`. List it under
-`points:` only to add a unit, description or init value. Addresses are 0-based:
+`points:` only to add a unit, description or init value. Long lists can go in
+files of their own: `point-files: [tags/io.yaml]`. Addresses are 0-based:
 40001 on a datasheet is holding 0. `cuttle check` validates it all offline.
 
 - **An input raises an event only when it changes.** A noisy analog value changes
@@ -159,7 +162,9 @@ tests:
         events: { alarm.CHG: 1 }       # occurrences during this step
 ```
 
-Also `send: [inst.EVENT]`, `fault: "text"`, and the matchers `gt ge lt le near`.
+Also `send: [inst.EVENT]`, `until: 60s` (advance until `expect` holds, or fail),
+`always: {…}` (must hold throughout the step), `fault: "text"`, and the matchers
+`gt ge lt le near`.
 
 ## Other commands
 
@@ -172,8 +177,15 @@ Also `send: [inst.EVENT]`, `fault: "text"`, and the matchers `gt ge lt le near`.
 ## VS Code
 
 [editors/vscode](editors/vscode) adds errors as you type, navigation,
-completion, live diagrams of networks and execution control charts, live values
-beside the source, and your tests in the Testing view. It isn't on the
+completion, live values beside the source, and your tests in the Testing view.
+
+**Edit visually** with *cuttle: Open Visual Editor*, the diagram button above a
+`.fb` file: drag blocks and states, wire pin to pin, set parameters, and change
+charts, algorithms and interfaces. Each change is a small edit to the text, so
+diffs stay readable and comments stay put. Positions are kept in an `(* @layout *)`
+comment, written only once you move something.
+
+ It isn't on the
 Marketplace; build and install it with:
 
 ```sh
@@ -208,6 +220,13 @@ stdlib/ blocks   project/ manifest   link/ device links   acceptance/ tests
 server/ API, dashboard   fbt/ XML   cmd/cuttle/ CLI   examples/ templates
 lsp/ language server   editors/vscode/ extension
 ```
+
+## Migrated projects
+
+[Projects](Projects) holds two complete nautilus projects moved to IEC 61499: a
+two-unit gas [compressor station](Projects/Compressor-Station) and a
+[paper machine](Projects/PaperMachine). Each README has a map from the old
+programs to the new blocks.
 
 ## Not here yet
 

@@ -27,6 +27,17 @@ func (e *Error) Error() string {
 	return e.Pos.String() + ": " + e.Msg
 }
 
+// Span is a half-open range of byte offsets in the source file. A statement's
+// span ends after its semicolon.
+type Span struct{ Start, End int }
+
+// Section is one keyword...END_ part of a declaration.
+type Section struct {
+	Kind       string // EVENT_INPUT, VAR, FBS, ...
+	Start      int    // of the keyword
+	Close, End int    // of the END_ keyword
+}
+
 // Kind distinguishes the function block type flavours.
 type Kind int
 
@@ -42,16 +53,19 @@ func (k Kind) String() string {
 }
 
 type Event struct {
+	Span
 	Pos  Pos
 	Name string
 	With []string
 }
 
 type Var struct {
-	Pos  Pos
-	Name string
-	Type string // source text of the type
-	Init string // source text of the initial value, or ""
+	Span  // names declared together share one
+	Pos   Pos
+	Name  string
+	Type  string // source text of the type
+	Init  string // source text of the initial value, or ""
+	Const bool
 }
 
 type Action struct {
@@ -61,12 +75,15 @@ type Action struct {
 }
 
 type State struct {
+	Span
 	Pos     Pos
 	Name    string
 	Actions []Action
 }
 
 type Transition struct {
+	Span
+	ToOff    int // offset of To
 	Pos      Pos
 	From, To string
 	Event    string // "" for a transition with no event
@@ -75,6 +92,7 @@ type Transition struct {
 }
 
 type Algorithm struct {
+	Span
 	Pos   Pos
 	Name  string
 	Body  string // ST statements, verbatim
@@ -82,31 +100,44 @@ type Algorithm struct {
 }
 
 type Param struct {
+	Span
 	Pos   Pos
 	Name  string
 	Value string
 }
 
 type Instance struct {
-	Pos    Pos
-	Name   string
-	Type   string
-	Params []Param
+	Span
+	TypeEnd int // offset after Type
+	Pos     Pos
+	Name    string
+	Type    string
+	Params  []Param
 }
 
 // Connection joins two endpoints: "inst.PIN", or "PIN" for the boundary of
 // the enclosing composite. Src may be a literal in a data connection.
 type Connection struct {
+	Span
+	DstOff   int // offset of Dst
 	Pos      Pos
 	Src, Dst string
 }
 
 // Type is one FUNCTION_BLOCK or APPLICATION declaration.
 type Type struct {
-	Pos     Pos
-	Name    string
-	Kind    Kind
-	Comment string
+	Span
+	NameEnd  int // offset after Name
+	EndKw    int // offset of the END_ keyword
+	Sections []Section
+	// Layout is where the diagram editor put each block or state, kept in a
+	// comment that starts with @layout. LayoutAt is that comment.
+	Layout   map[string][2]int // by lower-case name
+	LayoutAt Span
+	Pos      Pos
+	Name     string
+	Kind     Kind
+	Comment  string
 
 	EventIn, EventOut []Event
 	In, Out, Internal []Var

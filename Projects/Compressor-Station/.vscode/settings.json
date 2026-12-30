@@ -1,0 +1,12 @@
+{
+    "files.associations": {
+        "*.ss": "scheme",
+        "*.sps": "scheme",
+        "*.scm": "scheme",
+        "*.sch": "scheme",
+        "*.sls": "scheme",
+        "*.sld": "scheme"
+    },
+    "nautilus.liveValues.enabled": true,
+    "nautilus.runtimeUrl": "http://127.0.0.1:8081"
+}

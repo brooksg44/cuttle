@@ -1,0 +1,42 @@
+:root{--panel:var(--vscode-editor-background);--ink:var(--vscode-editor-foreground);--dim:var(--vscode-descriptionForeground);--line:var(--vscode-panel-border,#8884);--ev:var(--vscode-charts-orange,#d18616);--data:var(--vscode-charts-blue,#3794ff);--ok:var(--vscode-charts-green,#89d185);--sel:var(--vscode-focusBorder,#007fd4)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{padding:0;color:var(--ink);display:flex;flex-direction:column;overflow:hidden;font:13px var(--vscode-font-family,system-ui)}
+header{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line)}
+h1{font-size:13px;margin:0 6px 0 0}
+h2{font-size:12px;margin:14px 0 6px;font-weight:600}
+button,select,input{font:inherit;border-radius:2px;border:1px solid transparent;padding:3px 8px;min-width:0}
+button{color:var(--vscode-button-secondaryForeground,var(--ink));background:var(--vscode-button-secondaryBackground,#8883);cursor:pointer}
+button:hover{background:var(--vscode-button-secondaryHoverBackground,#8885)}
+button.link{background:none;color:var(--vscode-textLink-foreground,var(--data));padding:0;text-align:left}
+input,select{color:var(--vscode-input-foreground,var(--ink));background:var(--vscode-input-background,#8881);border-color:var(--vscode-input-border,var(--line))}
+:focus-visible{outline:1px solid var(--sel);outline-offset:-1px}
+[hidden]{display:none!important}
+#note{color:var(--dim)}
+#msg{padding:6px 12px;background:var(--vscode-inputValidation-errorBackground,#5a1d1d);border-bottom:1px solid var(--vscode-inputValidation-errorBorder,#be1100)}
+main{flex:1;display:flex;min-height:0;position:relative}
+#host{flex:1;overflow:auto;min-width:0;outline-offset:-2px}
+#side{width:270px;flex:none;overflow:auto;border-left:1px solid var(--line);padding:4px 12px 16px}
+#side .row{display:grid;grid-template-columns:86px 1fr;gap:6px;align-items:center;margin:5px 0}
+#side .row>span{color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+#side .line{display:flex;gap:4px;margin:4px 0;align-items:center}#side .line>input,#side .line>select{flex:1;width:0}
+#side .line>b{flex:1;font-weight:400;overflow:hidden;text-overflow:ellipsis}
+#side .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+#side p{color:var(--dim);margin:6px 0}
+#pal{position:absolute;left:12px;top:0;z-index:5;width:320px;max-height:70%;display:flex;flex-direction:column;background:var(--vscode-quickInput-background,var(--panel));border:1px solid var(--line);box-shadow:0 4px 16px #0006;padding:8px}
+#pal div{overflow:auto;margin-top:6px}
+#pal button{display:block;width:100%;text-align:left;background:none;padding:4px 6px}
+#pal button:hover,#pal button.at{background:var(--vscode-list-activeSelectionBackground,#0060c0);color:var(--vscode-list-activeSelectionForeground,#fff)}
+#pal small{display:block;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+svg{display:block;user-select:none}
+svg text{fill:var(--ink);font:11px var(--vscode-editor-font-family,monospace)}svg .n{font:600 12px var(--vscode-font-family,system-ui)}svg .d{fill:var(--dim)}svg .st{fill:var(--ok);font-weight:600}svg .v{fill:var(--data)}
+svg .b{fill:var(--panel);stroke:var(--dim)}svg .b.hot{stroke:var(--ev);stroke-width:2.5}svg .dev{fill:none;stroke:var(--line);stroke-dasharray:5 4}
+svg path{fill:none;stroke-width:1.4}svg .e{stroke:var(--ev)}svg .dt{stroke:var(--data);opacity:.7}svg .tr{stroke:var(--dim)}
+svg .hit{stroke:transparent;stroke-width:11;cursor:pointer}svg .tl{cursor:pointer;paint-order:stroke;stroke:var(--panel);stroke-width:5px}
+svg [data-block],svg [data-state]{cursor:move}
+svg .sel .b,svg .b.sel{stroke:var(--sel);stroke-width:2.5}svg path.sel{stroke:var(--sel);stroke-width:3;opacity:1}svg path.near{stroke-width:2.4;opacity:1}svg path.far{opacity:.22}
+svg .tl.sel{fill:var(--sel)}
+svg .grip{fill:var(--ev);opacity:0}svg [data-state]:hover .grip,svg .grip.on{opacity:1;cursor:crosshair}
+svg .pin{cursor:crosshair}svg .pin:hover,svg .pin.can{stroke:var(--sel);stroke-width:1.5}svg .pin.can{fill:color-mix(in srgb,var(--sel) 35%,transparent)}
+.locked svg .grip{display:none}.locked svg .pin,.locked svg [data-block],.locked svg [data-state]{cursor:pointer}.locked .edit{display:none!important}
+svg .rubber{stroke:var(--sel);stroke-width:2;stroke-dasharray:4 3;pointer-events:none}svg .marquee{fill:color-mix(in srgb,var(--sel) 15%,transparent);stroke:var(--sel);pointer-events:none}

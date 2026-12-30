@@ -3,15 +3,24 @@ import * as vscode from 'vscode';
 import type { LanguageClient } from 'vscode-languageclient/node';
 import type { Instance, Live } from './live';
 
-interface Model { kind: string; name: string; uri: string; instances: string[] }
+interface Model { kind: string; name: string; uri: string; instances: string[]; blocks?: { name: string; at?: [number, number] }[]; transitions?: unknown[] }
+interface Range { start: vscode.Position; end: vscode.Position }
+interface Reply { edits: { uri: string; range: Range; newText: string }[]; error?: string }
+interface Msg { type: string; line?: number; name?: string; shapes?: number; error?: string; ops?: { do: string }[]; open?: string }
+/** One change made here, as whole texts, so it can be taken back. */
+type Step = { uri: string; before: string; after: string }[];
 
-/** One panel, following the cursor until a type is opened from inside it. */
+/** The visual editor: one panel, following the cursor until a type is opened from inside it. */
 export class Diagram implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
   private doc?: vscode.Uri;
-  private name = '';     // a type opened by double-click; '' follows the cursor
+  private stack: string[] = []; // types opened by double-click, the last one shown
+  private current = '';         // the type at the cursor when it last moved
   private line = 0;
   private last = '';
+  private done: Step[] = [];
+  private undone: Step[] = [];
+  private queue: Promise<unknown> = Promise.resolve();
   private subs: vscode.Disposable[];
   /** The last model drawn and message received, for tests. */
   model?: Model;
@@ -21,26 +30,29 @@ export class Diagram implements vscode.Disposable {
     let t: NodeJS.Timeout | undefined;
     const soon = () => { clearTimeout(t); t = setTimeout(() => this.refresh(), 200); };
     this.subs = [
-      vscode.workspace.onDidChangeTextDocument(e => { if (e.document.languageId === 'cuttle') soon(); }),
+      vscode.workspace.onDidChangeTextDocument(e => { if (e.document.languageId === 'cuttle' || e.document.fileName.endsWith('cuttle.yaml')) soon(); this.title(); }),
+      vscode.workspace.onDidSaveTextDocument(() => this.title()),
       vscode.window.onDidChangeTextEditorSelection(e => {
         if (!this.panel || e.textEditor.document.languageId !== 'cuttle' || e.textEditor.document.uri.scheme !== 'file') return;
         // Only the user's own moves; revealing source from the diagram isn't one.
         if (e.kind === undefined) return;
         this.doc = e.textEditor.document.uri;
         this.line = e.selections[0].active.line;
-        this.name = '';
+        this.stack = [];
+        this.current = '';
         soon();
       }),
-      live.onData(d => this.send(d)),
+      live.onData(d => this.panel?.webview.postMessage({ type: 'live', instances: d as Instance[] })),
     ];
   }
 
   async show(ed: vscode.TextEditor): Promise<void> {
     this.doc = ed.document.uri;
     this.line = ed.selection.active.line;
-    this.name = this.last = '';
+    this.stack = [];
+    this.current = this.last = '';
     if (!this.panel) {
-      const p = this.panel = vscode.window.createWebviewPanel('cuttle.diagram', 'cuttle diagram', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+      const p = this.panel = vscode.window.createWebviewPanel('cuttle.diagram', 'cuttle', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
         { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.joinPath(this.ext, 'out')] });
       p.onDidDispose(() => { this.panel = undefined; this.live.watch = undefined; });
       p.webview.onDidReceiveMessage(m => this.receive(m));
@@ -51,83 +63,142 @@ export class Diagram implements vscode.Disposable {
     }
   }
 
-  private async receive(m: { type: string; line?: number; name?: string; shapes?: number; error?: string }): Promise<void> {
-    if (m.type === 'ready') { this.last = ''; await this.refresh(); }
-    if (m.type === 'drawn') this.drawn = { shapes: m.shapes ?? 0, error: m.error };
-    if (m.type === 'open' && m.name) { this.name = m.name; await this.refresh(); }
-    if (m.type === 'back') { this.name = ''; await this.refresh(); }
-    if (m.type === 'reveal' && m.line && this.model) {
-      const uri = vscode.Uri.parse(this.model.uri);
-      const col = vscode.window.visibleTextEditors.find(e => e.document.uri.toString() === uri.toString())?.viewColumn ?? vscode.ViewColumn.One;
-      const at = new vscode.Position(m.line - 1, 0);
-      await vscode.window.showTextDocument(uri, { viewColumn: col, preserveFocus: true, selection: new vscode.Range(at, at) });
+  /** Handles one message from the panel. Changes run one at a time. */
+  async receive(m: Msg): Promise<void> {
+    switch (m.type) {
+      case 'ready': this.last = ''; return this.refresh();
+      case 'drawn': this.drawn = { shapes: m.shapes ?? 0, error: m.error }; return;
+      case 'open': if (m.name) { this.stack.push(m.name); await this.refresh(); } return;
+      case 'back': this.stack.pop(); return this.refresh();
+      case 'reveal': case 'goto': return this.reveal(m.line ?? 1, m.type === 'goto');
+      case 'edit': case 'undo': case 'redo': case 'save':
+        this.queue = this.queue.then(() => this.change(m)).catch(e => this.panel?.webview.postMessage({ type: 'edited', error: String(e instanceof Error ? e.message : e) }));
+        await this.queue;
     }
+  }
+
+  private async change(m: Msg): Promise<void> {
+    if (m.type === 'save') {
+      for (const u of this.touched()) await (await vscode.workspace.openTextDocument(vscode.Uri.parse(u))).save();
+      return this.title();
+    }
+    if (m.type === 'edit') {
+      const error = await this.edit(m.ops ?? []);
+      if (!error && m.open) this.stack.push(m.open);
+      // The new drawing goes first, so the panel is never editable while stale.
+      if (!error) await this.refresh();
+      this.panel?.webview.postMessage({ type: 'edited', error });
+      return;
+    }
+    const from = m.type === 'undo' ? this.done : this.undone, to = m.type === 'undo' ? this.undone : this.done;
+    const step = from.pop();
+    if (!step) return;
+    const flip = step.map(s => ({ uri: s.uri, before: s.after, after: s.before }));
+    for (const s of flip) {
+      const d = await vscode.workspace.openTextDocument(vscode.Uri.parse(s.uri));
+      if (d.getText() !== s.before) {
+        from.length = to.length = 0;
+        this.panel?.webview.postMessage({ type: 'say', text: `The text was changed since. Use ${m.type} in the text editor.` });
+        return;
+      }
+    }
+    if (await this.write(flip)) to.push(flip);
+    await this.refresh();
+  }
+
+  private async edit(ops: { do: string }[]): Promise<string | undefined> {
+    const c = this.client(), name = this.model?.name;
+    if (!c || !this.model) return 'The language server is not running.';
+    const r = await c.sendRequest<Reply>('cuttle/edit', { textDocument: { uri: this.model.uri }, name, ops });
+    if (r.error) return r.error;
+    const step: Step = [];
+    for (const e of r.edits) {
+      const d = await vscode.workspace.openTextDocument(vscode.Uri.parse(e.uri)), before = d.getText();
+      const at = (p: vscode.Position) => d.offsetAt(new vscode.Position(p.line, p.character));
+      step.push({ uri: e.uri, before, after: before.slice(0, at(e.range.start)) + e.newText + before.slice(at(e.range.end)) });
+    }
+    if (!step.length) return undefined;
+    if (!await this.write(step)) return 'VS Code did not accept the change.';
+    this.done.push(step);
+    if (this.done.length > 200) this.done.shift();
+    this.undone = [];
+    return undefined;
+  }
+
+  /** Replaces only what differs, so cursors and folds elsewhere stay put. */
+  private async write(step: Step): Promise<boolean> {
+    const w = new vscode.WorkspaceEdit();
+    for (const { uri, before, after } of step) {
+      const d = await vscode.workspace.openTextDocument(vscode.Uri.parse(uri));
+      let a = 0, b = 0;
+      const n = Math.min(before.length, after.length);
+      while (a < n && before[a] === after[a]) a++;
+      while (b < n - a && before[before.length - 1 - b] === after[after.length - 1 - b]) b++;
+      w.replace(d.uri, new vscode.Range(d.positionAt(a), d.positionAt(before.length - b)), after.slice(a, after.length - b));
+    }
+    return vscode.workspace.applyEdit(w);
+  }
+
+  private touched(): Set<string> {
+    const s = new Set<string>(this.model ? [this.model.uri] : []);
+    for (const x of [...this.done, ...this.undone]) for (const f of x) s.add(f.uri);
+    return s;
+  }
+
+  private title(): void {
+    if (!this.panel || !this.model) return;
+    const open = new Set([...this.touched()].map(u => vscode.Uri.parse(u).toString()));
+    const dirty = vscode.workspace.textDocuments.some(d => d.isDirty && open.has(d.uri.toString()));
+    this.panel.title = (dirty ? '● ' : '') + this.model.name;
+  }
+
+  private async reveal(line: number, focus: boolean): Promise<void> {
+    if (!this.model) return;
+    const uri = vscode.Uri.parse(this.model.uri);
+    const seen = vscode.window.visibleTextEditors.find(e => e.document.uri.toString() === uri.toString());
+    if (!focus && !seen) return; // a click selects; it doesn't open files
+    const at = new vscode.Position(line - 1, 0);
+    await vscode.window.showTextDocument(uri, { viewColumn: seen?.viewColumn ?? vscode.ViewColumn.One, preserveFocus: !focus, selection: new vscode.Range(at, at) });
   }
 
   private async refresh(): Promise<void> {
     const c = this.client();
     if (!this.panel || !this.doc || !c) return;
+    const ask = (name: string) => c.sendRequest<Model | null>('cuttle/diagram', { textDocument: { uri: this.doc!.toString() }, name, position: { line: this.line, character: 0 } });
     let m: Model | null = null;
     try {
-      m = await c.sendRequest<Model | null>('cuttle/diagram', { textDocument: { uri: this.doc.toString() }, name: this.name, position: { line: this.line, character: 0 } });
+      while (this.stack.length && !(m = await ask(this.stack[this.stack.length - 1]))) this.stack.pop(); // renamed or deleted
+      // Edits move lines about, so stay with the type, not the line.
+      m ??= (this.current ? await ask(this.current) : null) ?? await ask('');
     } catch { return; }
     if (!m || !this.panel) return;
+    if (!this.stack.length) this.current = m.name;
     this.live.watch = this.doc;
-    const s = JSON.stringify([m, this.name]);
+    const opened = this.stack.length > 0, s = JSON.stringify([m, opened]);
+    this.model = m;
+    this.title();
     if (s === this.last) return;
     this.last = s;
-    this.model = m;
-    this.panel.title = m.name;
-    this.panel.webview.postMessage({ type: 'model', model: m, opened: !!this.name });
-  }
-
-  private send(instances: Instance[]): void {
-    this.panel?.webview.postMessage({ type: 'live', instances });
+    this.panel.webview.postMessage({ type: 'model', model: m, opened });
   }
 
   private html(w: vscode.Webview): string {
     const nonce = randomBytes(16).toString('hex');
-    const js = w.asWebviewUri(vscode.Uri.joinPath(this.ext, 'out', 'diagram.js'));
+    const at = (f: string) => w.asWebviewUri(vscode.Uri.joinPath(this.ext, 'out', f));
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'">
-<style>
-:root{--panel:var(--vscode-editor-background);--ink:var(--vscode-editor-foreground);--dim:var(--vscode-descriptionForeground);--line:var(--vscode-panel-border,#8884);--ev:var(--vscode-charts-orange,#d18616);--data:var(--vscode-charts-blue,#3794ff);--ok:var(--vscode-charts-green,#89d185)}
-body{padding:0;color:var(--ink)}header{position:sticky;left:0;top:0;display:flex;gap:12px;align-items:center;padding:8px 12px}
-h1{font-size:13px;margin:0}button,select{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:0;padding:3px 10px;border-radius:2px}
-[hidden]{display:none}
-svg text{fill:var(--ink);font:11px var(--vscode-editor-font-family,monospace)}svg .n{font:600 12px var(--vscode-font-family)}svg .d{fill:var(--dim)}svg .st{fill:var(--ok);font-weight:600}svg .v{fill:var(--data)}
-svg .b{fill:var(--panel);stroke:var(--dim)}svg .b.hot{stroke:var(--ev);stroke-width:2.5}svg .dev{fill:none;stroke:var(--line);stroke-dasharray:5 4}
-svg path{fill:none;stroke-width:1.4}svg .e{stroke:var(--ev)}svg .dt{stroke:var(--data);opacity:.7}svg g{cursor:pointer}
-</style></head><body>
-<header><button id="back" hidden>Back</button><h1 id="name"></h1><select id="inst" aria-label="Instance to watch" hidden></select><span id="note" class="d"></span></header>
-<div id="host"></div>
-<script nonce="${nonce}" src="${js}"></script>
-<script nonce="${nonce}">
-const api=acquireVsCodeApi(),$=i=>document.getElementById(i);let model,data=[];
-$('back').onclick=()=>api.postMessage({type:'back'});$('inst').onchange=()=>paint();
-function paint(){
-  const at=$('inst').value;
-  if(model.kind==='ecc')CuttleDiagram.setState(data.find(i=>i.path===at)?.state);
-  // Inside a composite, its blocks are at instance.block.
-  if(model.kind==='network')CuttleDiagram.update(model.app?data:at?data.filter(i=>i.path.startsWith(at+'.')&&!i.path.slice(at.length+1).includes('.')).map(i=>({...i,path:i.path.slice(at.length+1)})):[]);
-}
-function draw(m,opened){
-  model=m;$('name').textContent=m.name;$('back').hidden=!opened;$('note').textContent='';
-  const keep=$('inst').value;$('inst').replaceChildren(...m.instances.map(p=>new Option(p,p)));if(m.instances.includes(keep))$('inst').value=keep;
-  $('inst').hidden=m.app||!m.instances.length;$('host').replaceChildren();
-  let t;const one=line=>{clearTimeout(t);t=setTimeout(()=>api.postMessage({type:'reveal',line}),220)};
-  if(m.kind==='network'&&m.blocks?.length)CuttleDiagram.network($('host'),m,(b,e)=>{if(e.detail>1&&b.kind!=='boundary'){clearTimeout(t);api.postMessage({type:'open',name:b.type})}else one(b.line)});
-  else if(m.kind==='ecc')CuttleDiagram.ecc($('host'),m,x=>one(x.line));
-  else $('note').textContent=m.kind==='service'?'A service block, implemented in Go: nothing inside to draw.':'Nothing to draw yet.';
-  paint();
-}
-addEventListener('message',e=>{
-  if(e.data.type==='model'){let error;try{draw(e.data.model,e.data.opened)}catch(x){error=String(x.stack||x);$('note').textContent=error}
-    api.postMessage({type:'drawn',shapes:document.querySelectorAll('svg rect,svg path').length,error})}
-  if(e.data.type==='live'){data=e.data.instances;if(model)paint()}});
-api.postMessage({type:'ready'});
-</script></body></html>`;
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${w.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'">
+<link rel="stylesheet" href="${at('editor.css')}"></head>${BODY}
+<script nonce="${nonce}" src="${at('diagram.js')}"></script>
+<script nonce="${nonce}" src="${at('editor.js')}"></script></body></html>`;
   }
 
   dispose(): void { this.subs.forEach(s => s.dispose()); this.panel?.dispose(); }
 }
+
+export const BODY = `<body>
+<header><button id="back" hidden>Back</button><h1 id="name"></h1><select id="inst" aria-label="Instance to watch" hidden></select>
+<button id="add" class="edit">Add block</button><button id="new" class="edit">New type</button><button id="tidy" class="edit" title="Forget the positions and lay it out again">Arrange</button>
+<button id="out" aria-label="Zoom out">−</button><button id="zoom" title="Actual size">100%</button><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button>
+<span id="note"></span></header>
+<div id="msg" role="alert" hidden></div>
+<main><div id="host" tabindex="0" aria-label="Diagram"></div><aside id="side" aria-label="Properties"></aside><div id="pal" hidden></div></main>`;

@@ -1,0 +1,73 @@
+address,modbus table,modbus address,direction,nautilus tag,type,scale,unit,part,parameter,description
+%IX0.0,discrete,0,PLC reads,M401_Running,BOOL,,,machine,driveRunning,M-401 drive running
+%IX0.1,discrete,1,PLC reads,P101_Running,BOOL,,,machine,pumpRunning,P-101 stock pump running
+%IX0.2,discrete,2,PLC reads,ZSO301_SteamOpen,BOOL,,,machine,steamOpen,XV-301 open limit
+%IX0.3,discrete,3,PLC reads,XS402_SheetAtReel,BOOL,,,machine,sheetAtReel,XS-402 web detector at the dry end (TRUE = sheet)
+%IX0.4,discrete,4,PLC reads,ZS403_Threaded,BOOL,,,machine,threaded,ZS-403 web threaded full width
+%IX4.0,discrete,32,PLC reads,PB_Start,BOOL,,,pb_start,tag,START pushbutton: start and thread the machine
+%IX4.1,discrete,33,PLC reads,PB_Stop_NC,BOOL,,,pb_stop,tag,STOP pushbutton (normally closed: FALSE while pressed)
+%IX4.2,discrete,34,PLC reads,PB_Thread,BOOL,,,pb_thread,tag,THREAD pushbutton: thread the web after a break
+%IX4.3,discrete,35,PLC reads,PB_Reset,BOOL,,,pb_reset,tag,RESET pushbutton: clear a trip and the off-spec total
+%IX4.4,discrete,36,PLC reads,PB_QcsAuto,BOOL,,,pb_auto,tag,quality loops AUTO/MAN pushbutton (each press changes over)
+%IX4.5,discrete,37,PLC reads,PB_Decouple,BOOL,,,pb_decouple,tag,decoupler ON/OFF pushbutton (each press changes over)
+%IX4.6,discrete,38,PLC reads,PB_EStop_NC,BOOL,,,estop,tag,machine emergency stop (TRUE while released)
+%IX5.0,discrete,40,PLC reads,PB_WeightUp,BOOL,,,pb_wt_up,tag,basis weight setpoint +1 g/m2
+%IX5.1,discrete,41,PLC reads,PB_WeightDown,BOOL,,,pb_wt_dn,tag,basis weight setpoint -1 g/m2
+%IX5.2,discrete,42,PLC reads,PB_MoistUp,BOOL,,,pb_mo_up,tag,moisture setpoint +0.1 %
+%IX5.3,discrete,43,PLC reads,PB_MoistDown,BOOL,,,pb_mo_dn,tag,moisture setpoint -0.1 %
+%IX5.4,discrete,44,PLC reads,PB_LineUp,BOOL,,,pb_lineup,tag,"training: jump to the design line-up, making paper"
+%IX5.5,discrete,45,PLC reads,PB_Break,BOOL,,,pb_break,tag,training: part the web
+%IX5.6,discrete,46,PLC reads,PB_SimSpeed,BOOL,,,pb_speed,tag,"training: simulation speed, 1x then 5x then 10x"
+%IW0,input,0,PLC reads,QT401_ScanCount,INT,,,machine,scanCount,QT-401 passes posted
+%IW1,input,1,PLC reads,QT401_BasisWeight,REAL,0.01,g/m2,machine,bwPosted,"QT-401 basis weight, average of the last pass"
+%IW2,input,2,PLC reads,QT401_Moisture,REAL,0.001,%,machine,moistPosted,"QT-401 moisture, average of the last pass"
+%IW3,input,3,PLC reads,PT301_Dryer,REAL,0.1,kPa,machine,pt301,PT-301 main dryer group steam pressure
+%IW4,input,4,PLC reads,PT300_Header,REAL,0.1,kPa,machine,ptHeader,PT-300 mill steam header pressure
+%IW5,input,5,PLC reads,ST401_Speed,REAL,0.1,m/min,machine,speed,ST-401 machine speed
+%IW6,input,6,PLC reads,ZT101_Stock,REAL,0.01,%,machine,stockPos,ZT-101 thick stock valve position
+%IW7,input,7,PLC reads,ZT301_Steam,REAL,0.01,%,machine,steamPos,ZT-301 steam valve position
+%IW8,input,8,PLC reads,ZT403_ThreadPct,REAL,0.1,%,machine,threadPct,threaded width of the web
+%IW9,input,9,PLC reads,FT301_Steam,REAL,0.1,kg/min,machine,steamFlow,FT-301 steam condensed in the dryers
+%IW10,input,10,PLC reads,TT311_Shell1,REAL,0.1,C,machine,shell1,TT-311 dryer group 1 shell temperature
+%IW11,input,11,PLC reads,TT312_Shell2,REAL,0.1,C,machine,shell2,TT-312 dryer group 2 shell temperature
+%IW12,input,12,PLC reads,TT313_Shell3,REAL,0.1,C,machine,shell3,TT-313 dryer group 3 shell temperature
+%IW13,input,13,PLC reads,ZT401_Head,REAL,0.1,%,machine,headPos,ZT-401 scanner head position across the sheet
+%IW20,input,20,PLC reads,True_BasisWeight,REAL,0.01,g/m2,machine,trueBw,SIMULATION ONLY: basis weight at the frame right now; never used for control
+%IW21,input,21,PLC reads,True_Moisture,REAL,0.001,%,machine,trueMoist,SIMULATION ONLY: moisture at the frame right now; never used for control
+%IW22,input,22,PLC reads,True_DryWeight,REAL,0.01,g/m2,machine,trueDry,SIMULATION ONLY: dry fiber weight at the frame right now; never used for control
+%QX0.0,coil,0,PLC writes,M401_DriveRunCmd,BOOL,,,machine,driveCmd,M-401 machine drive: run
+%QX0.1,coil,1,PLC writes,P101_StockPumpCmd,BOOL,,,machine,pumpCmd,P-101 thick stock pump: run
+%QX0.2,coil,2,PLC writes,XV301_SteamOpenCmd,BOOL,,,machine,steamCmd,XV-301 steam block valve: open (fails closed)
+%QX0.3,coil,3,PLC writes,ThreadCmd,BOOL,,,machine,threadCmd,tail threader: thread the web
+%QX0.4,coil,4,PLC writes,Sim_BreakCmd,BOOL,,,machine,breakCmd,training: part the web
+%QX0.5,coil,5,PLC writes,Sim_LineUpCmd,BOOL,,,machine,lineUpCmd,training: put the machine on the design line-up
+%QX4.0,coil,32,PLC writes,L_Running,BOOL,,,l_l_running,tag,lamp: machine making paper
+%QX4.1,coil,33,PLC writes,L_Break,BOOL,,,l_l_break,tag,lamp: sheet break
+%QX4.2,coil,34,PLC writes,L_QcsAuto,BOOL,,,l_l_qcsauto,tag,lamp: quality loops in automatic
+%QX4.3,coil,35,PLC writes,L_Decoupled,BOOL,,,l_l_decoupled,tag,lamp: decoupler in service
+%QX4.4,coil,36,PLC writes,L_WeightOff,BOOL,,,l_l_weightoff,tag,lamp: posted basis weight outside its tolerance
+%QX4.5,coil,37,PLC writes,L_MoistOff,BOOL,,,l_l_moistoff,tag,lamp: posted moisture outside its tolerance
+%QX4.6,coil,38,PLC writes,L_SteamLimit,BOOL,,,l_l_steamlimit,tag,lamp: steam valve near fully open
+%QX4.7,coil,39,PLC writes,L_Trip,BOOL,,,l_l_trip,tag,"lamp: machine tripped, press RESET"
+%QW0,holding,0,PLC writes,NCV101_Cmd,REAL,0.01,%,machine,stockValve,NCV-101 thick stock valve demand
+%QW1,holding,1,PLC writes,SCV301_Cmd,REAL,0.01,%,machine,steamValve,SCV-301 steam valve demand
+%QW2,holding,2,PLC writes,SC401_SpeedRef,REAL,0.1,m/min,machine,speedRef,SC-401 machine speed reference
+%QW3,holding,3,PLC writes,QT401_ScanPeriod,REAL,0.1,s,machine,scanPeriod,QT-401 scanner: time for one pass of the head
+%QW4,holding,4,PLC writes,Sim_Speed,INT,,,machine,timeScale,"simulation speed, times real time"
+%QW5,holding,5,PLC writes,Sim_NoisePct,INT,,%,machine,noisePct,"gauge noise, % of the part's repeatability"
+%QW6,holding,6,PLC writes,Sim_dConsistency,REAL,0.001,%,machine,dConsistency,disturbance: stock consistency change
+%QW7,holding,7,PLC writes,Sim_dDryness,REAL,0.01,points,machine,dDryness,disturbance: press dryness change
+%QW8,holding,8,PLC writes,Sim_dHeader,REAL,0.1,kPa,machine,dHeader,disturbance: steam header change
+%QW9,holding,9,PLC writes,Sim_dHood,REAL,0.1,g/kg,machine,dHood,disturbance: hood humidity change
+%QW20,holding,20,PLC writes,D_WeightSP,REAL,0.1,g/m2,d_d_weightsp,tag,panel display: basis weight setpoint
+%QW21,holding,21,PLC writes,D_Weight,REAL,0.1,g/m2,d_d_weight,tag,panel display: posted basis weight
+%QW22,holding,22,PLC writes,D_MoistSP,REAL,0.01,%,d_d_moistsp,tag,panel display: moisture setpoint
+%QW23,holding,23,PLC writes,D_Moist,REAL,0.01,%,d_d_moist,tag,panel display: posted moisture
+%QW24,holding,24,PLC writes,D_OffSpec,REAL,0.01,t,d_d_offspec,tag,panel display: off-specification paper since the last reset
+%QW25,holding,25,PLC writes,D_Stock,REAL,0.1,%,d_d_stock,tag,panel display: thick stock valve demand
+%QW26,holding,26,PLC writes,D_PressSP,REAL,1.0,kPa,d_d_presssp,tag,panel display: dryer pressure setpoint
+%QW27,holding,27,PLC writes,D_Press,REAL,1.0,kPa,d_d_press,tag,panel display: dryer pressure
+%QW28,holding,28,PLC writes,D_Speed,REAL,1.0,m/min,d_d_speed,tag,panel display: machine speed
+%QW29,holding,29,PLC writes,D_Production,REAL,0.1,t/h,d_d_production,tag,panel display: production rate
+%QW30,holding,30,PLC writes,D_Step,INT,,,d_step,tag,panel display: sequence step number
+%QW31,holding,31,PLC writes,StackLight,INT,,,stack,tag,"stack light bitmask: 1 green making paper, 2 amber alarm, 4 red break or trip"

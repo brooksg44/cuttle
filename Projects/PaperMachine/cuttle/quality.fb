@@ -1,0 +1,444 @@
+(* Quality control through a scanning gauge. Equation numbers refer to "Interactive Control Engineering", vol. 6,
+   chapter 3.
+
+   Two loops can only see the sheet through QT-401, a gauge that averages one pass across the sheet, posts the average
+   and holds it until the next pass:
+     WIC-401  basis weight  ->  NCV-101 thick stock valve
+     MIC-401  moisture      ->  setpoint of PIC-301
+   They act on clk.PASS, an event that comes once per posted pass, and hold in between. Run continuously on a held
+   reading they would integrate the same old error forty times over.
+
+   The other two act on clk.REG, every 0.5 process seconds:
+     PIC-301  dryer group steam pressure  ->  SCV-301 steam valve
+     SIC-401  production, t/h             ->  machine speed
+
+   Each quality handle moves both qualities, because the gauge weighs the water with the fiber. The decoupler in
+   QualityOutputs tells each handle what the other one is about to do. When the decoupler or the pairing changes, its
+   REBASE event makes every quality loop start again from where the handles are, so nothing bumps.
+
+   REQ comes every 20 ms: it runs the clock and lets each loop that is not in automatic follow its TRACK. *)
+FUNCTION_BLOCK QualityControl
+EVENT_INPUT
+  REQ WITH Machine, Gauge, G, M, Man, T, D, L, Permissive, LineUp, Steam, Pump, Drive, Speed, Period;
+END_EVENT
+EVENT_OUTPUT CNF WITH Out, StockCmd, PressSP, SteamCmd, SpeedCmd, StockAuto, PressAuto, Production; END_EVENT
+VAR_INPUT
+  Machine : MachineIn; Gauge : GaugeIn;
+  G : Grade; M : Modes; Man : Stations; T : Tuning; D : Design; L : Limits;
+  Permissive : BOOL;            // the machine has made paper
+  LineUp : BOOL;                // the design line-up is being set
+  Steam, Pump, Drive : BOOL;    // what MachineProtection allows
+  Speed : INT := 1;             // simulation speed, times real time
+  Period : REAL := 20.0;        // s, one pass of the scanner head
+END_VAR
+VAR_OUTPUT
+  Out : LoopCmd;
+  StockCmd : REAL := 55.0;      // %, after the decoupler
+  PressSP : REAL := 306.0;      // kPa, PIC-301's setpoint, after the decoupler
+  SteamCmd : REAL;              // %
+  SpeedCmd : REAL := 1000.0;    // m/min
+  StockAuto, PressAuto : BOOL;  // a loop has the handle
+  Production : REAL;            // t/h
+END_VAR
+FBS
+  sig : LoopSignals;
+  clk : ScanClock;
+  wic : EventPI(CV_MIN := 15.0, CV_MAX := 95.0, DIRECT := FALSE);
+  mic : EventPI(CV_MIN := 60.0, CV_MAX := 480.0, DIRECT := TRUE);     // a wetter sheet asks for more steam
+  wicS : EventPI(CV_MIN := 60.0, CV_MAX := 480.0, DIRECT := TRUE);    // the swapped pairing, for lesson 6:
+  micS : EventPI(CV_MIN := 15.0, CV_MAX := 95.0, DIRECT := FALSE);    // weight on the steam, moisture on the stock
+  out : QualityOutputs;
+  pic : EventPI(CV_MIN := 0.0, CV_MAX := 100.0, DIRECT := FALSE);
+  sic : EventPI(CV_MIN := 400.0, CV_MAX := 1250.0, DIRECT := FALSE);
+  gate : LoopOutputs;
+END_FBS
+EVENT_CONNECTIONS
+  REQ TO sig.REQ;
+  sig.CNF TO clk.REQ;
+
+  clk.PASS TO wic.EXEC;
+  clk.PASS TO mic.EXEC;
+  clk.PASS TO wicS.EXEC;
+  clk.PASS TO micS.EXEC;
+  clk.REG TO pic.EXEC;
+  clk.REG TO sic.EXEC;
+
+  clk.CNF TO wic.REQ;
+  wic.CNF TO mic.REQ;
+  mic.CNF TO wicS.REQ;
+  wicS.CNF TO micS.REQ;
+  micS.CNF TO out.REQ;
+  out.CNF TO pic.REQ;
+  pic.CNF TO sic.REQ;
+  sic.CNF TO gate.REQ;
+  gate.CNF TO CNF;
+
+  out.REBASE TO wic.REBASE;
+  out.REBASE TO mic.REBASE;
+  out.REBASE TO wicS.REBASE;
+  out.REBASE TO micS.REBASE;
+END_CONNECTIONS
+DATA_CONNECTIONS
+  Machine TO sig.Machine;
+  Gauge TO sig.Gauge;
+  G TO sig.G;
+  M TO sig.M;
+  Man TO sig.Man;
+  T TO sig.T;
+  L TO sig.L;
+  Permissive TO sig.Permissive;
+  LineUp TO sig.LineUp;
+  Steam TO sig.Steam;
+  sic.CV TO sig.SpeedNow;
+
+  Gauge TO clk.Gauge;
+  Speed TO clk.SCALE;
+  Period TO clk.PERIOD;
+
+  sig.WIC_Active TO wic.AUTO;
+  sig.Weight TO wic.PV;
+  sig.WeightSP TO wic.SP;
+  sig.WIC_Kc TO wic.KC;
+  sig.WIC_Ti TO wic.TI;
+  out.TRACK_B TO wic.TRACK;
+  clk.PASS_DT TO wic.DT;
+
+  sig.MIC_Active TO mic.AUTO;
+  sig.Moisture TO mic.PV;
+  sig.MoistSP TO mic.SP;
+  sig.MIC_Kc TO mic.KC;
+  sig.MIC_Ti TO mic.TI;
+  out.TRACK_M TO mic.TRACK;
+  clk.PASS_DT TO mic.DT;
+
+  sig.WICS_Active TO wicS.AUTO;
+  sig.Weight TO wicS.PV;
+  sig.WeightSP TO wicS.SP;
+  sig.WICS_Kc TO wicS.KC;
+  sig.WICS_Ti TO wicS.TI;
+  out.TRACK_M TO wicS.TRACK;
+  clk.PASS_DT TO wicS.DT;
+
+  sig.MICS_Active TO micS.AUTO;
+  sig.Moisture TO micS.PV;
+  sig.MoistSP TO micS.SP;
+  sig.MICS_Kc TO micS.KC;
+  sig.MICS_Ti TO micS.TI;
+  out.TRACK_B TO micS.TRACK;
+  clk.PASS_DT TO micS.DT;
+
+  sig.StockAuto TO out.STOCK_AUTO;
+  sig.PressAuto TO out.PRESS_AUTO;
+  wic.CV TO out.WIC;
+  mic.CV TO out.MIC;
+  wicS.CV TO out.WICS;
+  micS.CV TO out.MICS;
+  Man TO out.Man;
+  M TO out.M;
+  D TO out.D;
+  LineUp TO out.PRESET;
+
+  sig.PicOn TO pic.AUTO;
+  sig.Pressure TO pic.PV;
+  out.PRESS TO pic.SP;
+  sig.PIC_Kc TO pic.KC;
+  sig.PIC_Ti TO pic.TI;
+  sig.PicTrack TO pic.TRACK;
+  clk.REG_DT TO pic.DT;
+
+  sig.SIC_Active TO sic.AUTO;
+  sig.Production TO sic.PV;
+  sig.ProdSP TO sic.SP;
+  sig.SIC_Kc TO sic.KC;
+  sig.SIC_Ti TO sic.TI;
+  sig.SicTrack TO sic.TRACK;
+  clk.REG_DT TO sic.DT;
+
+  out.STOCK TO gate.Stock;
+  pic.CV TO gate.SteamValve;
+  sic.CV TO gate.Speed;
+  Pump TO gate.Pump;
+  Drive TO gate.Drive;
+
+  gate.Out TO Out;
+  out.STOCK TO StockCmd;
+  out.PRESS TO PressSP;
+  pic.CV TO SteamCmd;
+  sic.CV TO SpeedCmd;
+  sig.StockAuto TO StockAuto;
+  sig.PressAuto TO PressAuto;
+  sig.Production TO Production;
+END_CONNECTIONS
+END_FUNCTION_BLOCK
+
+// Which loops are in automatic, what each should follow when it isn't, and the measurements
+FUNCTION_BLOCK LoopSignals
+EVENT_INPUT REQ WITH Machine, Gauge, G, M, Man, T, L, Permissive, LineUp, Steam, SpeedNow; END_EVENT
+EVENT_OUTPUT
+  CNF WITH WIC_Active, MIC_Active, WICS_Active, MICS_Active, SIC_Active, StockAuto, PressAuto, PicOn, PicTrack, SicTrack,
+    Weight, Moisture, Pressure, Production, WeightSP, MoistSP, ProdSP,
+    WIC_Kc, WIC_Ti, MIC_Kc, MIC_Ti, PIC_Kc, PIC_Ti,
+    SIC_Kc, SIC_Ti, WICS_Kc, WICS_Ti, MICS_Kc, MICS_Ti;
+END_EVENT
+VAR_INPUT
+  Machine : MachineIn; Gauge : GaugeIn; G : Grade; M : Modes; Man : Stations; T : Tuning; L : Limits;
+  Permissive, LineUp, Steam : BOOL;
+  SpeedNow : REAL := 1000.0;
+END_VAR
+VAR_OUTPUT
+  WIC_Active, MIC_Active, WICS_Active, MICS_Active, SIC_Active, StockAuto, PressAuto, PicOn : BOOL;
+  PicTrack, SicTrack : REAL;
+  Weight, Moisture, Pressure, Production : REAL;
+  WeightSP, MoistSP, ProdSP : REAL;
+  WIC_Kc, WIC_Ti, MIC_Kc, MIC_Ti, PIC_Kc, PIC_Ti, SIC_Kc, SIC_Ti, WICS_Kc, WICS_Ti, MICS_Kc, MICS_Ti : REAL;
+END_VAR
+VAR loopsOn, pressOk : BOOL; END_VAR
+EC_STATES WAIT; RUN : Choose, Measure, Gains -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Choose IN ST:
+  loopsOn := Permissive AND M.QcsAuto AND NOT LineUp;   (* a preset holds every loop out for a moment *)
+  pressOk := loopsOn AND M.PIC_Auto;
+  WIC_Active := loopsOn AND M.WIC_Auto AND NOT M.SwapPairing;
+  MIC_Active := pressOk AND M.MIC_Auto AND NOT M.SwapPairing;
+  WICS_Active := pressOk AND M.WIC_Auto AND M.SwapPairing;
+  MICS_Active := loopsOn AND M.MIC_Auto AND M.SwapPairing;
+  StockAuto := WIC_Active OR MICS_Active;
+  PressAuto := MIC_Active OR WICS_Active;
+  (* behind a closed block valve the output waits at 0, so opening it cannot slam steam into cold cylinders *)
+  PicOn := M.PIC_Auto AND Steam AND NOT LineUp;
+  PicTrack := SEL(Steam, 0.0, Man.SteamManual);
+  (* speed changes tonnage only while WIC-401 holds the weight, so SIC-401 needs WIC-401 and a full web; without them it
+     holds the last speed *)
+  SIC_Active := M.ProdAuto AND WIC_Active AND Machine.ZS403_Threaded;
+  SicTrack := SEL(LineUp OR NOT M.ProdAuto OR NOT Permissive, SpeedNow, Man.SpeedManual);
+END_ALGORITHM
+ALGORITHM Measure IN ST:
+  Weight := Gauge.QT401_BasisWeight;
+  Moisture := Gauge.QT401_Moisture;
+  Pressure := Machine.PT301_Dryer;
+  (* as a mill computer figures it: posted weight, live speed and trim (3.33) *)
+  Production := Weight * Machine.ST401_Speed * L.TrimWidth * 60.0 / 1000000.0 * Machine.ZT403_ThreadPct / 100.0;
+END_ALGORITHM
+ALGORITHM Gains IN ST:
+  WeightSP := G.WeightSP; MoistSP := G.MoistSP; ProdSP := G.ProdSP;
+  WIC_Kc := T.WIC_Kc; WIC_Ti := T.WIC_Ti;
+  MIC_Kc := T.MIC_Kc; MIC_Ti := T.MIC_Ti;
+  PIC_Kc := T.PIC_Kc; PIC_Ti := T.PIC_Ti;
+  SIC_Kc := T.SIC_Kc; SIC_Ti := T.SIC_Ti;
+  WICS_Kc := T.WICS_Kc; WICS_Ti := T.WICS_Ti;
+  MICS_Kc := T.MICS_Kc; MICS_Ti := T.MICS_Ti;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* Tells the loops WHEN to act: PASS once per posted pass, REG every REG_S. Then CNF, always.
+   Times are process seconds: SCALE is how many times faster than real time the simulated machine runs. *)
+FUNCTION_BLOCK ScanClock
+EVENT_INPUT REQ WITH Gauge, DT, SCALE, PERIOD, REG_S; END_EVENT
+EVENT_OUTPUT PASS WITH PASS_DT; REG WITH REG_DT; CNF; END_EVENT
+VAR_INPUT
+  Gauge : GaugeIn;
+  DT : REAL := 0.02;     // s, how often REQ comes
+  SCALE : INT := 1;
+  PERIOD : REAL := 20.0; // s, scan period
+  REG_S : REAL := 0.5;   // s, regulatory interval
+END_VAR
+VAR_OUTPUT
+  PASS_DT : REAL;        // s since the reading before, held to two periods (3.32)
+  REG_DT : REAL;         // s
+END_VAR
+VAR
+  started, newPass, regDue : BOOL;
+  lastCount : INT;
+  sincePass, sinceReg, dtp : REAL;
+END_VAR
+EC_STATES
+  WAIT;
+  TICK : Tick;
+  POSTED : TakePass -> PASS;
+  REGULATE : TakeReg -> REG;
+  DONE : -> CNF;
+END_STATES
+EC_TRANSITIONS
+  WAIT TO TICK := REQ;
+  TICK TO POSTED := [newPass];
+  TICK TO REGULATE := [regDue];
+  TICK TO DONE := 1;
+  POSTED TO REGULATE := [regDue];
+  POSTED TO DONE := 1;
+  REGULATE TO DONE := 1;
+  DONE TO WAIT := 1;
+END_TRANSITIONS
+ALGORITHM Tick IN ST:
+  dtp := DT * INT_TO_REAL(SCALE);
+  sincePass := sincePass + dtp;
+  sinceReg := sinceReg + dtp;
+  newPass := started AND Gauge.QT401_ScanCount <> lastCount;
+  regDue := sinceReg >= REG_S - 0.001;
+  lastCount := Gauge.QT401_ScanCount;
+  started := TRUE;
+END_ALGORITHM
+ALGORITHM TakePass IN ST:
+  (* after a sheet break this could be minutes; one huge integral step would throw the valve to its stop *)
+  PASS_DT := MIN(sincePass, 2.0 * PERIOD);
+  sincePass := 0.0;
+END_ALGORITHM
+ALGORITHM TakeReg IN ST:
+  REG_DT := MIN(sinceReg, 2.0);
+  sinceReg := 0.0;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* A velocity-form PI that acts only on EXEC (3.28 to 3.31), and holds its output between. Windup is prevented by
+   back-calculation. Not in AUTO, the output follows TRACK on every REQ, so the change to AUTO is bumpless; REBASE makes
+   it follow once, in AUTO or not. The gain is absolute, in output units per input unit. *)
+FUNCTION_BLOCK EventPI
+EVENT_INPUT
+  REQ WITH AUTO, TRACK, CV_MIN, CV_MAX;
+  EXEC WITH AUTO, PV, SP, KC, TI, DT, CV_MIN, CV_MAX, DIRECT;
+  REBASE WITH TRACK, CV_MIN, CV_MAX;
+END_EVENT
+EVENT_OUTPUT CNF WITH CV, ERR; ACTED WITH CV, ERR; END_EVENT
+VAR_INPUT
+  AUTO : BOOL;
+  PV, SP, KC, TI, DT : REAL;
+  TRACK, CV_MIN, CV_MAX : REAL;
+  DIRECT : BOOL;         // TRUE: a PV above setpoint raises the output
+END_VAR
+VAR_OUTPUT CV, ERR : REAL; END_VAR
+VAR
+  base, sumP, lastP, integ, p, raw : REAL;
+  primed : BOOL;         // it has acted at least once since the change to AUTO
+END_VAR
+EC_STATES
+  HOLD;
+  TRACKING : Follow -> CNF;
+  HOLDING : -> CNF;
+  ACTING : Act -> ACTED;
+  REBASED : Follow -> ACTED;
+END_STATES
+EC_TRANSITIONS
+  HOLD TO REBASED := REBASE;
+  HOLD TO ACTING := EXEC [AUTO AND TI > 0.0];
+  HOLD TO TRACKING := REQ [NOT AUTO];
+  HOLD TO HOLDING := REQ;
+  TRACKING TO HOLD := 1;
+  HOLDING TO HOLD := 1;
+  ACTING TO HOLD := 1;
+  REBASED TO HOLD := 1;
+END_TRANSITIONS
+ALGORITHM Follow IN ST:
+  CV := LIMIT(CV_MIN, TRACK, CV_MAX);
+  base := CV;
+  sumP := 0.0;
+  integ := 0.0;
+  primed := FALSE;
+END_ALGORITHM
+ALGORITHM Act IN ST:
+  IF DIRECT THEN ERR := PV - SP; ELSE ERR := SP - PV; END_IF;
+  p := KC * ERR;
+  (* Start from the first fresh reading. What the gauge held before it can be minutes old, or the 0 it shows before the
+     first sheet, and the difference would kick the valve. *)
+  IF NOT primed THEN
+    lastP := p;
+    primed := TRUE;
+  END_IF;
+  sumP := sumP + (p - lastP);
+  lastP := p;
+  raw := base + sumP + integ;
+  CV := LIMIT(CV_MIN, raw, CV_MAX);
+  integ := integ + (KC * ERR + (CV - raw)) / TI * DT;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* From the two controllers' outputs to the two handles, through the static decoupler (3.26):
+       stock    = cB + D12 * (cM - RefPress)
+       pressure = cM + D21 * (cB - RefStock)
+   A loop in manual passes its operator value instead. TRACK_B and TRACK_M are the controller outputs that would give the
+   handles their present values, so loops, decoupler and pairing can change over without a bump: on such a change the
+   handles hold and REBASE tells the loops to start from there. *)
+FUNCTION_BLOCK QualityOutputs
+EVENT_INPUT REQ WITH STOCK_AUTO, PRESS_AUTO, WIC, MIC, WICS, MICS, Man, M, D, PRESET; END_EVENT
+EVENT_OUTPUT REBASE WITH STOCK, PRESS, TRACK_B, TRACK_M; CNF WITH STOCK, PRESS, TRACK_B, TRACK_M; END_EVENT
+VAR_INPUT
+  STOCK_AUTO, PRESS_AUTO : BOOL;
+  WIC, MIC, WICS, MICS : REAL;   // the loops' outputs
+  Man : Stations; M : Modes; D : Design;
+  PRESET : BOOL;                 // take the manual values now
+END_VAR
+VAR_OUTPUT
+  STOCK : REAL := 55.0;          // %
+  PRESS : REAL := 306.0;         // kPa
+  TRACK_B, TRACK_M : REAL;
+END_VAR
+VAR
+  wasSwapped, changed : BOOL;
+  a12, a21, last12, last21, k1, k2, cB, cM : REAL;
+END_VAR
+VAR CONSTANT
+  STOCK_MIN : REAL := 15.0;
+  STOCK_MAX : REAL := 95.0;
+  PRESS_MIN : REAL := 60.0;
+  PRESS_MAX : REAL := 480.0;
+END_VAR
+EC_STATES
+  WAIT;
+  MIX : Mix, Back;
+  RESTRUCTURED : -> REBASE;
+  DONE : -> CNF;
+END_STATES
+EC_TRANSITIONS
+  WAIT TO MIX := REQ;
+  MIX TO RESTRUCTURED := [changed];
+  MIX TO DONE := 1;
+  RESTRUCTURED TO DONE := 1;
+  DONE TO WAIT := 1;
+END_TRANSITIONS
+ALGORITHM Mix IN ST:
+  IF M.Decouple AND NOT M.SwapPairing THEN
+    a12 := D.D12;
+    a21 := D.D21;
+  ELSE
+    a12 := 0.0;
+    a21 := 0.0;
+  END_IF;
+  (* the solution below needs a decoupler that can be inverted *)
+  IF a12 * a21 > 0.9 THEN a12 := 0.9 / a21; END_IF;
+  changed := a12 <> last12 OR a21 <> last21 OR M.SwapPairing <> wasSwapped;
+  last12 := a12;
+  last21 := a21;
+  wasSwapped := M.SwapPairing;
+  cB := SEL(M.SwapPairing, WIC, MICS);
+  cM := SEL(M.SwapPairing, MIC, WICS);
+  IF PRESET OR NOT STOCK_AUTO THEN
+    STOCK := LIMIT(STOCK_MIN, Man.StockManual, STOCK_MAX);
+  ELSIF NOT changed THEN
+    STOCK := LIMIT(STOCK_MIN, cB + a12 * (cM - D.RefPress), STOCK_MAX);
+  END_IF;
+  IF PRESET OR NOT PRESS_AUTO THEN
+    PRESS := LIMIT(PRESS_MIN, Man.PressManual, PRESS_MAX);
+  ELSIF NOT changed THEN
+    PRESS := LIMIT(PRESS_MIN, cM + a21 * (cB - D.RefStock), PRESS_MAX);
+  END_IF;
+END_ALGORITHM
+ALGORITHM Back IN ST:
+  k1 := STOCK + a12 * D.RefPress;
+  k2 := PRESS + a21 * D.RefStock;
+  TRACK_B := (k1 - a12 * k2) / (1.0 - a12 * a21);
+  TRACK_M := k2 - a21 * TRACK_B;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+// No stock with the pump off, and no speed with the drive off
+FUNCTION_BLOCK LoopOutputs
+EVENT_INPUT REQ WITH Stock, SteamValve, Speed, Pump, Drive; END_EVENT
+EVENT_OUTPUT CNF WITH Out; END_EVENT
+VAR_INPUT Stock, SteamValve, Speed : REAL; Pump, Drive : BOOL; END_VAR
+VAR_OUTPUT Out : LoopCmd; END_VAR
+EC_STATES WAIT; RUN : Gate -> CNF; END_STATES
+EC_TRANSITIONS WAIT TO RUN := REQ; RUN TO WAIT := 1; END_TRANSITIONS
+ALGORITHM Gate IN ST:
+  Out.NCV101_Cmd := SEL(Pump, 0.0, Stock);
+  Out.SCV301_Cmd := SteamValve;
+  Out.SC401_SpeedRef := SEL(Drive, 0.0, Speed);
+END_ALGORITHM
+END_FUNCTION_BLOCK
