@@ -6,6 +6,7 @@ package compile
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -706,6 +707,9 @@ func ToAny(v ir.Value) any {
 		}
 		return v.I
 	case ir.TypeReal:
+		if math.IsNaN(v.F) || math.IsInf(v.F, 0) { // JSON has no such number
+			return strconv.FormatFloat(v.F, 'g', -1, 64)
+		}
 		return v.F
 	case ir.TypeTime:
 		return ir.FormatDuration(v.I)
@@ -751,6 +755,10 @@ func FromAny(t *ir.Type, a any) (ir.Value, error) {
 			a = i
 		} else if f, err := strconv.ParseFloat(x.String(), 64); err == nil {
 			a = f
+		}
+	case string:
+		if f, err := strconv.ParseFloat(x, 64); t.Kind == ir.TypeReal && err == nil && (math.IsNaN(f) || math.IsInf(f, 0)) {
+			return ir.RealVal(f), nil
 		}
 	case float64:
 		if t.Kind == ir.TypeInt && x == float64(int64(x)) {

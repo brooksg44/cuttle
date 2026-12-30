@@ -39,7 +39,7 @@ async function startServer(ctx: vscode.ExtensionContext): Promise<void> {
 let watcher: vscode.FileSystemWatcher;
 
 export async function activate(ctx: vscode.ExtensionContext) {
-  watcher = vscode.workspace.createFileSystemWatcher('**/{cuttle.yaml,*.fb,*.st}');
+  watcher = vscode.workspace.createFileSystemWatcher('**/{cuttle.yaml,*modbus*.yaml,*.fb,*.st}');
   const live = new Live(() => client);
   const diagram = new Diagram(ctx.extensionUri, () => client, live);
   const command = (id: string, f: () => unknown) => vscode.commands.registerCommand('cuttle.' + id, f);
@@ -77,7 +77,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
     command('newProject', async () => {
       const template = await vscode.window.showQuickPick([
         { label: 'tank', description: 'pump control, alarm and simulated plant on two devices' },
-        { label: 'minimal', description: 'one device, one blinking lamp' }], { placeHolder: 'Template' });
+        { label: 'minimal', description: 'one device, one blinking lamp' },
+        { label: 'modbus', description: 'a pump on a Modbus TCP device' }], { placeHolder: 'Template' });
       if (!template) return;
       const at = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: 'Create Project Here' });
       if (!at) return;

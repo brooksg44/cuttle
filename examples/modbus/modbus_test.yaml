@@ -1,0 +1,32 @@
+# No device is involved: the tests write the points a driver would.
+tests:
+  - name: pumps down from HighSP to LowSP
+    steps:
+      - given: { rtu__Online: true, Level: 50.0 }
+        send: [ctl.START]
+        expect: { PumpRun: false }
+      - given: { Level: 80.0 }
+        expect: { PumpRun: true }
+      - given: { Level: 30.1 }
+        expect: { PumpRun: true }
+      - given: { Level: 30.0 }
+        expect: { PumpRun: false }
+
+  - name: a lost device stops the pump and needs a new START
+    steps:
+      - given: { rtu__Online: true, Level: 90.0 }
+        send: [ctl.START]
+        expect: { PumpRun: true }
+      - given: { rtu__Online: false }
+        expect: { PumpRun: false }
+      - given: { rtu__Online: true }
+        expect: { PumpRun: false }
+        states: { ctl: STOPPED }
+      - send: [ctl.START]
+        expect: { PumpRun: true }
+
+  - name: a pump fault blocks START
+    steps:
+      - given: { rtu__Online: true, PumpFault: true, Level: 90.0 }
+        send: [ctl.START]
+        expect: { PumpRun: false }

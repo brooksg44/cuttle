@@ -13,7 +13,7 @@ import (
 var events string
 
 // PointTypes are the types READ_x and WRITE_x come in.
-var PointTypes = []string{"BOOL", "INT", "DINT", "UINT", "REAL", "LREAL", "TIME", "STRING"}
+var PointTypes = []string{"BOOL", "INT", "DINT", "UINT", "UDINT", "REAL", "LREAL", "TIME", "STRING"}
 
 // Sources returns the library as source files, compiled like a user's own.
 func Sources() []compile.Source {

@@ -30,7 +30,8 @@ cuttle run                   # http://localhost:8499
 ```
 
 `cuttle new` gives you a tank with a pump controller, an alarm and a simulated
-plant on two devices. `-template minimal` gives you a blinking lamp.
+plant on two devices. `-template minimal` gives you a blinking lamp, and
+`-template modbus` a pump on a Modbus TCP device.
 
 ## The language
 
@@ -73,7 +74,8 @@ How it executes:
 
 **Built in:** `E_RESTART E_CYCLE E_DELAY E_SPLIT E_MERGE E_REND E_PERMIT E_SELECT
 E_SWITCH E_DEMUX E_SR E_RS E_D_FF E_R_TRIG E_F_TRIG E_CTU`, and
-`READ_x`/`WRITE_x` for points of type `BOOL INT DINT UINT REAL LREAL TIME STRING`.
+`READ_x`/`WRITE_x` for points of type `BOOL INT DINT UINT UDINT REAL LREAL TIME
+STRING`.
 Most are written in cuttle itself: [stdlib/events.fb](stdlib/events.fb).
 
 ## Distribution
@@ -98,6 +100,49 @@ data. Know these before relying on it:
   send it one periodically with an `E_CYCLE`.
 - Both ends must have identical sources, or the link is refused.
 - Links have **no authentication or encryption**. Keep them on a trusted network.
+
+## Modbus TCP
+
+Give a device a `driver:` in `cuttle.yaml`:
+
+```yaml
+devices:
+  - name: PLC
+    driver:
+      type: modbus
+      manifest: modbus_manifest.yaml
+      scan-rate: 100ms
+```
+
+The register map is in nautilus's format, and nautilus's driver does the
+talking, so a nautilus project's `modbus_manifest.yaml` works as it is:
+
+```yaml
+sources:
+  - { id: rtu, host: 192.168.1.2, port: 502, unitid: 1, timeout: 1s }
+tags:
+  - { name: Level,   source: rtu, table: input, address: 0, format: uint16, scale: 0.1 }
+  - { name: PumpRun, source: rtu, table: coil,  address: 0, format: bool, writable: true }
+```
+
+Every tag is then a point: use it with `READ_x(POINT := 'Level')`. List it under
+`points:` only to add a unit, description or init value. Addresses are 0-based:
+40001 on a datasheet is holding 0. `cuttle check` validates it all offline.
+
+- **An input raises an event only when it changes.** A noisy analog value changes
+  on nearly every poll, so filter it if that is too often.
+- **`<id>__Online`** (BOOL) and **`<id>__Outages`** (DINT) are points too. While a
+  device is unreachable its inputs hold their last value, marked stale on the
+  dashboard. Logic must watch `__Online` itself; the template shows how.
+- **On a clean stop or a fault, outputs are written to their `init` values.** On a
+  stop, cuttle waits up to 2 s for the device to accept them and says so if it
+  didn't. If cuttle crashes or the network fails, it can't: use the device's own
+  watchdog, with `rewrite: 1s` on a tag to keep it fed.
+- **`cuttle run` connects for real**, from your laptop too. `cuttle run -no-io`
+  doesn't, and tests never do.
+
+Without hardware, `naut modbus serve --manifest modbus_manifest.yaml` stands in
+for the device.
 
 ## Tests
 
@@ -152,8 +197,8 @@ A crash or power loss can't. This is not a safety system.
 
 ## Extending it in Go
 
-- **Field I/O:** `Engine.Drive` takes nautilus's `io.Driver` interface. The
-  manifest can't select a driver yet, so this needs a small Go program.
+- **Field I/O:** `Engine.Drive` takes nautilus's `io.Driver` interface, so its
+  other drivers fit too, with a small Go program. The manifest offers only Modbus.
 - **Service blocks:** declare a type with `SERVICE END_SERVICE` and bind it with
   `runtime.Register`.
 
@@ -167,7 +212,7 @@ lsp/ language server   editors/vscode/ extension
 ## Not here yet
 
 Adapters, subapplications, simple function blocks, in-out variables, online
-reconfiguration, retained setpoints, and field drivers from the manifest. `.fbt` files round-trip through cuttle but haven't been tried
+reconfiguration, retained setpoints, and field drivers other than Modbus in the manifest. `.fbt` files round-trip through cuttle but haven't been tried
 in 4diac. No conformance to the standard is claimed.
 
 Apache-2.0.

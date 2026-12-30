@@ -28,6 +28,17 @@ type Options struct {
 	Token   string // required on writes when set
 	// Links reports link health when devices run apart; may be nil.
 	Links func() map[string]any
+	// Fields are the running field connections.
+	Fields []*project.Connected
+}
+
+// source is one field device's row.
+type source struct {
+	Device string `json:"device"`
+	ID     string `json:"id"`
+	Addr   string `json:"addr"`
+	State  string `json:"state"` // connected, connecting, error or parked
+	Error  string `json:"error,omitempty"`
 }
 
 type block struct {
@@ -86,7 +97,10 @@ func describe(p *project.Project) network {
 
 type state struct {
 	runtime.Snapshot
-	Links map[string]any `json:"links,omitempty"`
+	Links   map[string]any `json:"links,omitempty"`
+	Sources []source       `json:"sources,omitempty"`
+	// Quality names the points whose value is not to be trusted, and why.
+	Quality map[string]string `json:"quality,omitempty"`
 }
 
 func New(o Options) http.Handler {
@@ -100,6 +114,19 @@ func New(o Options) http.Handler {
 		s := state{Snapshot: o.Engine.Snapshot()}
 		if o.Links != nil {
 			s.Links = o.Links()
+		}
+		for _, f := range o.Fields {
+			for _, x := range f.Health().Sources {
+				s.Sources = append(s.Sources, source{f.Device, x.ID, x.Addr, x.State, x.LastError})
+			}
+			for n, q := range f.Quality() {
+				if !q.IsGood() {
+					if s.Quality == nil {
+						s.Quality = map[string]string{}
+					}
+					s.Quality[n] = q.String()
+				}
+			}
 		}
 		return s
 	}

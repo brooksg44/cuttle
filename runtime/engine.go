@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/brooksg44/cuttle/compile"
@@ -198,6 +199,25 @@ type Engine struct {
 	version  uint64
 	trace    []Trace
 	halted   map[string]bool
+	busy     atomic.Int64 // UnixMilli when the current turn began, 0 when idle
+}
+
+// Alive is false while one turn has run for over two seconds: an algorithm is
+// stuck. Drivers stop refreshing outputs then, so a device's own watchdog can
+// trip instead of being fed by a dead program.
+func (e *Engine) Alive() bool {
+	b := e.busy.Load()
+	return b == 0 || time.Now().UnixMilli()-b < 2000
+}
+
+// turn takes the engine for one burst of execution; call the result to end it.
+func (e *Engine) turn() (done func()) {
+	e.mu.Lock()
+	e.busy.Store(time.Now().UnixMilli())
+	return func() {
+		e.busy.Store(0)
+		e.mu.Unlock()
+	}
 }
 
 // host answers an algorithm's calls out. 61499 has no global variables, so
@@ -643,9 +663,9 @@ func (e *Engine) Run(ctx context.Context) {
 	base := time.Now().Add(-time.Duration(e.now) * time.Millisecond)
 	e.mu.Unlock()
 	for {
-		e.mu.Lock()
+		done := e.turn()
 		if e.stopped {
-			e.mu.Unlock()
+			done()
 			return
 		}
 		now := time.Since(base).Milliseconds()
@@ -657,7 +677,7 @@ func (e *Engine) Run(ctx context.Context) {
 		if len(e.timers) > 0 {
 			wait = time.Until(base.Add(time.Duration(e.timers[0].at) * time.Millisecond))
 		}
-		e.mu.Unlock()
+		done()
 		tm := time.NewTimer(max(0, wait))
 		select {
 		case <-ctx.Done():
@@ -686,8 +706,7 @@ func (e *Engine) halt() {
 
 // Post runs f on the engine and delivers whatever events it raises.
 func (e *Engine) Post(f func()) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.turn()()
 	if e.stopped {
 		return
 	}
@@ -779,6 +798,44 @@ func cutLast(s string) (a, b string, ok bool) {
 // SendEvent injects an input event, "inst.EVENT".
 func (e *Engine) SendEvent(name string) (err error) {
 	e.Post(func() { err = e.sendEvent(name) })
+	return err
+}
+
+// setInputs applies one delivery from device's driver. Every value is in place
+// before any block reacts, so logic never sees half a poll.
+func (e *Engine) setInputs(device string, in map[string]any) (err error) {
+	type change struct {
+		p *point
+		v ir.Value
+	}
+	var cs []change
+	e.mu.Lock()
+	for _, p := range e.order {
+		a, ok := in[p.Name]
+		if !ok || p.Role != Input || !strings.EqualFold(p.Device, device) {
+			continue
+		}
+		v, x := compile.FromAny(p.Type, a)
+		if x != nil {
+			err = errors.Join(err, fmt.Errorf("%s: %w", p.Name, x))
+		} else if v = ir.CoerceValue(v, p.Type); !same(p.val, v) {
+			cs = append(cs, change{p, v})
+		}
+	}
+	started := e.started
+	if !started { // before the start there is nothing to react
+		for _, c := range cs {
+			c.p.val = c.v
+		}
+	}
+	e.mu.Unlock()
+	if started && len(cs) > 0 {
+		e.Post(func() {
+			for _, c := range cs {
+				e.setPoint(c.p, c.v)
+			}
+		})
+	}
 	return err
 }
 
@@ -931,14 +988,18 @@ func (e *Engine) Snapshot() Snapshot {
 	return s
 }
 
-// Outputs is the current value of every output point.
-func (e *Engine) Outputs() map[string]any {
+// Outputs is the current value of every output point of device.
+func (e *Engine) Outputs(device string) map[string]any {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	out := map[string]any{}
 	for _, p := range e.order {
-		if p.Role == Output {
-			out[p.Name] = compile.ToAny(p.val)
+		if p.Role == Output && strings.EqualFold(p.Device, device) {
+			if p.val.Kind == ir.TypeReal {
+				out[p.Name] = p.val.F // NaN and all: the driver judges it
+			} else {
+				out[p.Name] = compile.ToAny(p.val)
+			}
 		}
 	}
 	return out

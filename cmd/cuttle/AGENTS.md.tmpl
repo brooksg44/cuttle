@@ -17,7 +17,8 @@ When behaviour changes, add or change a test.
 | `cuttle.yaml` | devices, points (field I/O and setpoints), mapping of blocks to devices |
 | `*.fb` | `FUNCTION_BLOCK` types and the one `APPLICATION` |
 | `*.st` | 61131-3 `TYPE`s, `FUNCTION`s and `FUNCTION_BLOCK`s that algorithms may use |
-| `*_test.yaml` | acceptance tests |
+| `*_test.yaml` | acceptance tests; they never touch a device |
+| `modbus_manifest.yaml` | register map, if a device has a `driver:`; each tag in it is a point |
 
 ## Rules that catch people out
 
@@ -30,5 +31,9 @@ When behaviour changes, add or change a test.
 - Transitions are tried in source order. An event is spent by the first one
   taken; after that only transitions without an event can fire.
 - `:= 1` is unconditional; a condition on data goes in brackets: `REQ [X > 1.0]`.
+- `cuttle run` drives real field devices if a `driver:` is set. Use
+  `cuttle run -no-io` unless the user asked to connect.
+- While a Modbus source `x` is down its inputs hold their last value. Logic must
+  act on the point `x__Online`.
 - Periodic work needs an `E_CYCLE`, and something (`E_RESTART.COLD`) must
   `START` it.

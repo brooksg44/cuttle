@@ -2,7 +2,7 @@
   "name": "cuttle-iec61499",
   "displayName": "cuttle IEC 61499",
   "description": "IEC 61499 function blocks as text: diagnostics, navigation, live diagrams, tests and live values for cuttle projects.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "brooksg44",
   "private": true,
   "license": "Apache-2.0",
