@@ -1,10 +1,5 @@
 # Surge and First-Out Guide
 
-> **This was written for the Nautilus (IEC 61131-3) original, and its `nautilus/` listings are from there.** The control now
-> runs in cuttle, from `cuttle/*.fb`; [README.md](README.md) says which file each program went to. The process, setpoint
-> names, step numbers and first-out codes are the same. For `naut run` read `cuttle run`, and for the Nautilus dashboard,
-> cuttle's, at the same address.
-
 How to drive a compressor into surge on purpose, and how to trigger every first-out code (the **1ST OUT**
 display and the amber name readout under it). It starts with background on the parts of each unit, and Part 2
 explains the station equipment behind each first-out code. Part 3 covers lead/lag sequencing of the two units,
@@ -14,12 +9,23 @@ Two kinds of knobs are used:
 
 - **OIP station part settings.** Click anything in the yard to select **Compressor Station 410**. The settings
   are in the Inspector, under the **Process** and **Faults** groups.
-- **Setpoints** (called Nautilus tags below). Change them on the cuttle dashboard (http://127.0.0.1:8081) or from a terminal:
+- **Setpoints.** The operator screen (http://127.0.0.1:8081/hmi/) has the pressure setpoints, the anti-surge AUTO switch
+  and manual position, and the loop tuning. The block view (http://127.0.0.1:8081) has all of them, including the
+  alarm and trip limits. Or use a terminal:
   ```
   curl -X POST 127.0.0.1:8081/api/point -H 'Content-Type: application/json' \
        -d '{"name": "U1_ASC_Auto", "value": false}'
   ```
   These are live changes. A setpoint goes back to its value in `cuttle/tags/station.yaml` when `cuttle run` restarts.
+
+Names with a dot, such as `unit1.uic.Margin` or `esd.FirstOut`, are block outputs: *instance*.*output*. Watch them in
+the block view, or read them all with `curl 127.0.0.1:8081/api/state`. They can't be written.
+
+The code is in `cuttle/station.fb`, `cuttle/load.fb` and `cuttle/unit.fb`.
+[Detailed_Code_Explanation.md](Detailed_Code_Explanation.md) walks through it block by block.
+
+**START, STOP and RESET** can be pressed on the panel or on the operator screen. The ESD buttons and the AUTO, LEAD, GAS and
+FIRE selectors are on the panel only.
 
 Start every exercise from a running station: **STN START**, AUTO selected, and U1 LOADED (U1 STEP shows
 `LOADED_STEP`).
@@ -105,11 +111,11 @@ or Mars.
 An electric or pneumatic motor that spins the gas producer up to a speed where it can sustain combustion. A
 turbine can't start itself: until enough air is flowing, there's nothing to burn.
 
-- **CRANK:** `StarterCmd` comes on. The unit must reach **20 % speed and hold it for 8 s**. That spin also pushes
+- **CRANK:** `U1_StarterCmd` comes on. The unit must reach **20 % speed and hold it for 8 s**. That spin also pushes
   air through the engine and clears out any leftover gas before ignition.
 - **IGNITE and ACCELERATE:** the starter keeps helping until **50 % speed** (`STARTER_CUTOUT`), then drops out.
   Above that speed the turbine runs on its own power.
-- The protection refuses `StarterCmd` on a tripped unit.
+- `UnitProtection` refuses `U1_StarterCmd` on a tripped unit.
 
 ### GAS PRODUCER (GT-1 / GT-2)
 
@@ -123,8 +129,8 @@ compressor.
 
 This is where fuel gas, taken from the pipeline itself, mixes with the compressed air and burns.
 
-- **IGNITE:** `FuelCmd` opens the fuel valve and `IgnitorCmd` fires the spark igniter. The flame detector
-  (`BE_Flame`) must see a flame within **6 s**, or the unit trips with `FO_FLAME` (fail to light).
+- **IGNITE:** `U1_FuelValveCmd` opens the fuel valve and `U1_IgnitorCmd` fires the spark igniter. The flame detector
+  (`U1_BE_Flame`) must see a flame within **6 s**, or the unit trips with `FO_FLAME` (fail to light).
 - Once the flame is lit, the igniter turns off. The flame keeps itself going.
 - If the flame goes out while fuel is on for 1 s, that's a **flameout**, also `FO_FLAME`. Unburnt gas would be
   pouring into a hot engine, so fuel closes immediately.
@@ -141,7 +147,7 @@ Because it's a separate "free" turbine, the power turbine and the compressor can
 the gas producer. That's how the station controls throughput with **speed**: more fuel gives more gas-producer
 output and a faster power turbine.
 
-- The speed signal (`Speed`, 100 % = 14,300 rpm) is the power turbine's speed.
+- The speed signal (`U1_SE_Speed`, 100 % = 14,300 rpm) is the power turbine's speed.
 - **Overspeed** at 105 % trips the unit with no delay (`FO_OVERSPEED`). If the load suddenly disappears, a free
   turbine can run away in seconds.
 - **Vibration** is measured on the shaft train: 2.5 mils alarm, 4.0 mils trip (`FO_VIB`).
@@ -325,7 +331,7 @@ can be stopped, blown down or worked on while the other keeps running.
 | | SV-101 / DV-102 | USV / UDV |
 |---|---|---|
 | Isolates | The whole station from the pipeline | One unit from the station headers |
-| Moved by | The station sequence (`sequence.st`) | The unit sequencer (`unit_sequencer.st`) |
+| Moved by | The station sequence (`Station`) | The unit sequencer (`UnitSequencer`) |
 | Closes on | Station ESD | Any trip of **that** unit, or a station ESD |
 | Blowdown that goes with it | BDV-104 (the yard) | Case vent (one unit) |
 
@@ -333,11 +339,11 @@ See "Code 1 in detail: the SV-101 and DV-102 isolation valves" in Part 2 for the
 
 #### When they open
 
-`nautilus/lib/unit_sequencer.st` requests them by step:
+`UnitSequencer` in `cuttle/unit.fb` asks for them by step:
 
-```
-USVReq := (Step >= PURGE)          AND (Step <= COOLDOWN);
-UDVReq := (Step >= OPEN_DISCHARGE) AND (Step <= COOLDOWN);
+```st
+Want.USV := (Step >= 2) AND (Step <= 11);   (* PURGE to COOLDOWN *)
+Want.UDV := (Step >= 4) AND (Step <= 11);   (* OPEN_DISCHARGE to COOLDOWN *)
 ```
 
 Within one start, the valves and the case vent move in a set order:
@@ -350,7 +356,7 @@ Within one start, the valves and the case vent move in a set order:
 | **OPEN DISCHARGE** | Open | Closed | **Opens** | Case and header are equalized. Waits for **ZSO-UDV** **and** DV-102 open (`ZSO102_DV`) |
 | CRANK through COOLDOWN | Open | Closed | Open | Running. The unit draws from the suction header and delivers to the discharge header |
 | RUNDOWN, POSTLUBE | **Closed** | Closed, then open | **Closed** | The unit is isolated, then vented on its way back to STOPPED |
-| SHUTDOWN (trip) | **Closed** | **Open** | **Closed** | Isolated and blown down in the same scan |
+| SHUTDOWN (trip) | **Closed** | **Open** | **Closed** | Isolated and blown down at the same instant |
 
 The order is the important part:
 
@@ -366,17 +372,15 @@ The order is the important part:
 
 #### How the protection closes them
 
-From `nautilus/lib/unit_protection.ld`:
+From `UnitProtection` in `cuttle/unit.fb`:
 
-```
-RUNG cmd_usv
-  USVReq /Trip /StationESD ( USVCmd )
-RUNG cmd_udv
-  UDVReq /Trip /StationESD ( UDVCmd )
+```st
+Cmd.USV_OpenCmd := Want.USV AND NOT Trip;
+Cmd.UDV_OpenCmd := Want.UDV AND NOT Trip;
 ```
 
-Any trip of that unit, or a station ESD, closes both valves **in the same scan**, whatever the sequencer is
-asking for. Together with the case vent opening (`cmd_vent`), that's the unit-level ESD: **isolate, then blow
+A station ESD is one of the causes of `Trip`. So any trip of that unit, or a station ESD, closes both valves **at the
+instant it latches**, whatever the sequencer is asking for. Together with the case vent opening, that's the unit-level ESD: **isolate, then blow
 down**. The other unit's valves don't move on a unit trip, so the station can keep running on one unit.
 
 The UDV takes time to stroke closed. Meanwhile the **CHECK** valve between the compressor and the UDV has already
@@ -427,30 +431,29 @@ a thin film of pressurized oil and never touches the metal. The oil:
 
 #### How the PLC runs it
 
-**The request**, from `nautilus/lib/unit_sequencer.st`:
+**The request**, from `UnitSequencer`:
 
-```
-LubeReq := ((Step >= PRELUBE) AND (Step <= POSTLUBE))
-        OR ((Step = SHUTDOWN) AND ((Speed >= STOPPED_SPEED) OR (inStep.ET < T#20S)));
-```
-
-The pump runs from PRELUBE through POSTLUBE. After a **trip**, it keeps running while the shaft is still turning,
-and for at least 20 s after the trip.
-
-**The protection never refuses it**, from `nautilus/lib/unit_protection.ld`:
-
-```
-RUNG cmd_lube (* lube oil is never refused: it protects the bearings through a shutdown too *)
-  LubeReq ( LubeCmd )
+```st
+Want.Lube := Step >= 1;                        (* and through a shutdown, for the bearings *)
 ```
 
-Every other unit output (fuel, starter, USV, UDV and vent) has `/Trip` in its rung. Lube oil deliberately
+The pump runs from PRELUBE through POSTLUBE. SHUTDOWN is step 20, so after a **trip** it keeps running too. Once the
+shaft has stopped and at least 20 s have passed, the chart moves to `LOCKED_OUT`, which is still step 20, and drops the
+pump there. If the shaft turns again, it goes back and the pump restarts.
+
+**The protection never refuses it**, from `UnitProtection`:
+
+```st
+Cmd.LubePumpCmd := Want.Lube;   (* never refused *)
+```
+
+Every other unit output (fuel, starter, USV, UDV and vent) has `AND NOT Trip`. Lube oil deliberately
 doesn't. A shutdown is exactly when the bearings need oil most, while the shaft runs down.
 
-**The start permissive** (PRELUBE step):
+**The start permissive** (PRELUBE step), from `UnitSense`:
 
-```
-lubeOk(IN := (Step = PRELUBE) AND (LubeOil >= LUBE_OK), PT := T#5S);
+```st
+lube(IN := (Step = 1) AND (In.PT_LubeOil >= 20.0), PT := T#5S);
 ```
 
 Lube header pressure must be at least **20 psig and held for 5 s** before the sequence moves on to PURGE. If that
@@ -464,7 +467,7 @@ doesn't happen within **20 s**, the step times out and the unit shuts down with 
 | below 25 psig, shaft turning | **PSL** alarm (`LubeAlarmSP`) | Unit ALARM |
 | below 15 psig for 3 s, shaft turning | **PSLL** trip (`LubeTripSP`) | Shutdown, **`FO_LUBE` (3)** |
 
-Both only count while the shaft is turning, above 10 % speed (rung `turning`). A stopped unit has no oil
+Both only count while the shaft is turning, above 10 % speed (`TURNING_SPEED`). A stopped unit has no oil
 pressure, and that's normal, not an alarm.
 
 #### Why the same fault gives two first-outs
@@ -551,16 +554,16 @@ while the compressor sees enough flow to stay stable.
 
 #### Who moves it
 
-`nautilus/lib/antisurge.fbd` (one instance per unit) opens the valve to the **largest** of four demands:
+`AntiSurge` in `cuttle/unit.fb` (the instances are `unit1.uic` and `unit2.uic`) opens the valve to the **largest** of four demands:
 
 | Demand | When | What it does |
 |---|---|---|
 | **UIC (PI controller)** | Unit loaded, `U1_ASC_Auto` = true | Calculates the surge margin from flow, suction pressure and discharge pressure. Opens the ASV as needed to hold the margin at the **control line**, `ASC_ControlMargin` = 10 % |
 | **Surge recovery** | Margin falls below `ASC_RecoveryMargin` (0 %) | Steps the valve **fully open for 3 s**, faster than the PI can move it. This works even in MANUAL |
-| **Force** | Any step except `LOADED_STEP` | Holds the valve fully open during start, warm-up and stop, so an unloaded unit can't surge |
-| **Capacity recycle** | Station load below `CapRecycleBand` (20 %) | The split range in `control.fbd`. At minimum speed, it opens the ASVs further to reduce the station's net throughput |
+| **Not loaded** | Any step except `LOADED_STEP` | Holds the valve fully open during start, warm-up and stop, so an unloaded unit can't surge |
+| **Capacity recycle** | Station load below `CapRecycleBand` (20 %) | The split range in `cuttle/load.fb`. At minimum speed, it opens the ASVs further to reduce the station's net throughput |
 
-In MANUAL (`U1_ASC_Auto` = false), the PI is replaced by `U1_ASC_ManualPos`. Recovery and Force still apply.
+In MANUAL (`U1_ASC_Auto` = false), the PI is replaced by `U1_ASC_ManualPos`. Recovery and the not-loaded rule still apply.
 
 How the margin is calculated:
 
@@ -583,10 +586,10 @@ whatever the pressures are. For scale, 1 MMSCFD is about 28,300 standard m³/day
 The PI controller is **reverse-acting**: a margin below 10 % opens the valve more, and a margin above 10 %
 closes it. The next section goes through this math step by step.
 
-#### The math in `antisurge.fbd`, step by step
+#### The math in `AntiSurge`, step by step
 
-The block runs four networks every control scan (`ControlDtS` = 0.1 s). Each step is below, with the reason
-for every constant in it.
+On every `REQ`, which comes each 0.1 s (`DT`), the block runs three algorithms: `OperatingPoint` (steps 1 to 4),
+`Recovery` (step 5) and `Control` (steps 6 and 7). Each step is below, with the reason for every constant in it.
 
 **Step 1: absolute pressures.** The transmitters read gauge pressure (psig). Gas laws and pressure ratios
 only work in absolute pressure, so the block adds `ATM` = 14.7 psi first:
@@ -595,7 +598,7 @@ only work in absolute pressure, so the block adds `ATM` = 14.7 psi first:
 psAbs = Ps + 14.7          pdAbs = Pd + 14.7          ratio = pdAbs / MAX(psAbs, 1)
 ```
 
-The `MAX(psAbs, ONE)` guards against a divide by zero. It only matters for a dead transmitter or a
+The `MAX(psAbs, 1.0)` guards against a divide by zero. It only matters for a dead transmitter or a
 pipe at full vacuum, which can't happen here.
 
 **Step 2: normalized head.** The head is the energy the compressor puts into each pound of gas. It
@@ -611,7 +614,7 @@ this compressor reaches Pd/Ps = 1.8. So a ratio of 1.0 (no rise) gives hn = 0, a
 hn = 1. Real anti-surge controllers use polytropic head, `(ratio^((k−1)/k) − 1)`. Over this machine's range
 the plain ratio is close enough, and it's what the simulator's map uses too.
 
-`MAX(head, MIN_HEAD)` with `MIN_HEAD` = 0.001 keeps the square root in step 3 from seeing a negative
+`MAX(head, 0.001)` keeps the square root in step 3 from seeing a negative
 number. When the unit is stopped or just starting, Pd can be at or below Ps, and the ratio minus one goes
 negative.
 
@@ -656,8 +659,8 @@ Margin = LIMIT(−50, (Flow / MAX(surgeFlow, 1) − 1) × 100, 200)
 
 The margin is how far the measured flow is above the surge-line flow, in percent of it. 0 % is on the
 surge line, 10 % means 10 % more flow than surge needs, and a negative margin means the machine is in
-surge. `MIN_FLOW` = 1.0 guards the divide when the surge flow is near zero (a stopped unit). The clamp
-`MARGIN_LO` / `MARGIN_HI` = −50 / +200 % keeps the panel display readable. A stopped unit with no head
+surge. The `MAX(surgeFlow, 1.0)` guards the divide when the surge flow is near zero (a stopped unit). The clamp
+at −50 and +200 % keeps the panel display readable. A stopped unit with no head
 otherwise calculates margins in the thousands.
 
 **A worked example.** Unit 1 at Ps = 600 psig, Pd = 850 psig, Flow = 150 MMSCFD:
@@ -682,21 +685,21 @@ speed because the pipeline wants little gas, so the flow keeps falling toward th
 **Step 5: surge recovery.**
 
 ```
-belowRecovery = NOT Force AND Margin < RecoveryMargin      (RecoveryMargin = 0 %)
-recover       = TOF(belowRecovery, 3 s)
-SurgeAlarm    = NOT Force AND Margin < 0
+Recovering = TOF(Loaded AND Margin < ASC_RecoveryMargin, 3 s)      (ASC_RecoveryMargin = 0 %)
+SurgeAlarm = Loaded AND Margin < 0
+forced     = NOT Loaded OR Recovering
 ```
 
 `TOF` is an off-delay timer. Its output turns on the moment its input does, and turns off 3 s **after** the
 input goes false. So the valve is held fully open for the whole time the margin is below the recovery line,
 **plus** 3 s after it comes back above. That 3 s lets the flow settle before the PI takes over again, so
-the machine doesn't drop straight back into surge. Both signals ignore `Force`: when the sequence is already
-holding the valve open, a low margin during start-up isn't a surge event.
+the machine doesn't drop straight back into surge. Both signals need the unit `Loaded`: before that the
+valve is already held open, and a low margin during start-up isn't a surge event.
 
 **Step 6: the PI controller (UIC).**
 
 ```
-PV  = LIMIT(−20, Margin, 40)           SP = ControlMargin = 10 %
+PV  = LIMIT(−20, Margin, 40)           SP = ASC_ControlMargin = 10 %
 PID   KP = ASC_Kp = 2.0 (% valve per % margin)   KI = ASC_Ki = 0.4 repeats/s
       DIRECT = FALSE (reverse acting)    CV_MIN = −5 %    CV_MAX = 100 %
 ```
@@ -705,30 +708,30 @@ PID   KP = ASC_Kp = 2.0 (% valve per % margin)   KI = ASC_Ki = 0.4 repeats/s
   valve opens.
 - **Gain.** With `KP` = 2, a margin 1 % low opens the valve 2 % at once. The integral then keeps adding
   0.4 × that every second until the margin is back at 10 %.
-- **The PV band, `PV_LO` / `PV_HI` = −20 / +40 %.** The PID builtin integrates only when a step keeps
+- **The PV band, −20 to +40 %.** The PID builtin integrates only when a step keeps
   its output inside `CV_MIN`..`CV_MAX`. Running at full load, the margin can sit at 100–200 %. The error is
   then so large that the proportional term alone pins the output at its minimum, and the integral freezes
   wherever it was. Clipping the PV to 40 % caps the proportional term at 2 × (40 − 10) = 60 %, so the
   integral can still wind down and the valve fully shuts. Below −20 % the valve is already being stepped
   open by recovery, so no larger error is needed.
-- **`UNDER_SHUT` = −5 %.** The PI can go a little below 0 %. A controller that settles exactly at 0 %
+- **`CV_MIN` = −5 %.** The PI can go a little below 0 %. A controller that settles exactly at 0 %
   can't tell "shut" from "about to open", and noise would crack the valve. With 5 % of room below shut, the
-  integral rests clearly closed. The final `MAX(uic.CV, CLOSED)` makes sure the valve never gets less than
+  integral rests clearly closed. The final `MAX(uic.CV, 0.0)` makes sure the valve never gets less than
   0 %.
-- **Bumpless transfer.** When the PI isn't in AUTO (`Enable` false, or `forced` true), it tracks `CV_MAN`.
-  That's `ManualPos` in MANUAL, or 100 % while forced. When it returns to AUTO, its output starts from where
+- **Bumpless transfer.** When the PI isn't in AUTO (`U1_ASC_Auto` false, or `forced` true), it tracks `CV_MAN`.
+  That's `U1_ASC_ManualPos` in MANUAL, or 100 % while forced. When it returns to AUTO, its output starts from where
   the valve already is. After a recovery step or a start-up, the valve **ramps** shut under the PI instead
   of slamming shut.
 
 **Step 7: the output.**
 
 ```
-Out = MAX(MAX(uic.CV, 0), CapacityPos)
+Pos = MAX(MAX(uic.CV, 0), CapacityPos)
 ```
 
 The valve goes to the larger of the anti-surge demand and the station's capacity recycle from the split
-range in `control.fbd` (see Part 4). Taking the larger one means neither function can close the valve
-against the other. `control.fbd` then sends the valve `100 − Out` as a close demand, so a dead signal fails
+range in `cuttle/load.fb` (see Part 4). Taking the larger one means neither function can close the valve
+against the other. `UnitOutputs` then sends the valve `100 − Pos` as a close demand, so a dead signal fails
 the valve open (next section).
 
 **Constants at a glance:**
@@ -739,21 +742,21 @@ the valve open (next section).
 | `RMAX_1` | 0.8 | shut-off pressure ratio (1.8) less one: scales head so 1.0 = full head at 100 % speed |
 | `KSL` | 168 MMSCFD | surge-line coefficient, = 400 × √(0.15/0.85) from the simulator's map |
 | `PREF` | 615 psia | suction pressure the map is drawn at; corrects standard flow for gas density |
-| `MIN_HEAD` | 0.001 | keeps √hn real when Pd ≤ Ps |
-| `MIN_FLOW` | 1.0 MMSCFD | divide guard on the surge flow |
-| `MARGIN_LO` / `MARGIN_HI` | −50 / +200 % | display clamp on the margin |
-| `SURGE_LINE` | 0 % | `SurgeAlarm` threshold |
-| `PV_LO` / `PV_HI` | −20 / +40 % | band of margin the PI sees, so the integral never freezes |
-| `UNDER_SHUT` | −5 % | PI output floor, a little below shut |
-| `FULL_OPEN` / `CLOSED` | 100 / 0 % | valve limits |
-| T#3S (in the `TOF`) | 3 s | recovery hold after the margin comes back |
+| in `MAX(head, 0.001)` | 0.001 | keeps √hn real when Pd ≤ Ps |
+| in `MAX(surgeFlow, 1.0)` | 1.0 MMSCFD | divide guard on the surge flow |
+| `Margin` limits | −50 / +200 % | display clamp on the margin |
+| in `SurgeAlarm` | 0 % | the surge line |
+| `PV` limits | −20 / +40 % | band of margin the PI sees, so the integral never freezes |
+| `CV_MIN` | −5 % | PI output floor, a little below shut |
+| `CV_MAX` | 100 % | fully open |
+| `T#3S` in the `TOF` | 3 s | recovery hold after the margin comes back |
 
-The tunable values are tags in `nautilus/tags/station.yaml`, not constants: `ASC_Kp`, `ASC_Ki`,
+The tunable values are setpoints in `cuttle/tags/station.yaml`, not constants: `ASC_Kp`, `ASC_Ki`,
 `ASC_ControlMargin` and `ASC_RecoveryMargin`. Both units share them.
 
 #### It fails open
 
-The output to the valve is a **close** demand, `U1_ASV_CloseDemand = 100 − % open`. A dead signal reads 0, and
+The output to the valve is a **close** demand, `U1_ASV_CloseDemand` = 100 − % open. A dead signal reads 0, and
 0 means fully open. If the PLC loses power or communication, the ASV opens and the compressor is protected from
 surge. This is the same fail-safe idea as BDV-104 and the case vents (see "What a shutdown does: blowdown" in
 Part 2).
@@ -762,6 +765,8 @@ Part 2).
 
 - **Panel:** **U1 ASV %** shows the position (`U1_D_ASV`). The **RECYCLE** lamp lights when the valve is open.
   **U1 MARGIN %** shows the margin.
+- **Operator screen:** each unit's surge margin and valve position, and a trend of both margins with the control line.
+- **Block view:** `unit1.uic.Margin`, `unit1.uic.Pos` (what the controller asks for) and `unit1.uic.Recovering`.
 - **Yard:** the orange stem on ASV-1 slides open, and the readout says `SURGE` when the margin goes below 0.
 - **Feedback:** `U1_ZT_ASV` is the actual valve position measured by the transmitter, so you can compare it
   with the command.
@@ -771,47 +776,60 @@ Part 2).
 Recycled gas has been compressed for nothing. It burns fuel and heats the gas without moving any more product
 down the pipeline. Operators therefore want the margin held close to the 10 % control line rather than far
 above it, and they want the units slowed down before they start recycling. That's why the split range in
-`control.fbd` gives up speed first and only opens the ASVs below 20 % station load.
+`SplitRange` gives up speed first and only opens the ASVs below 20 % station load.
 
 ### Why it won't surge on its own
 
 Three layers of protection keep the margin positive. To see surge you remove them one at a time:
 
-| Layer | Where | What it does | Tag that disables it |
+| Layer | Where | What it does | Setpoint that disables it |
 |---|---|---|---|
-| 1. UIC (anti-surge PI controller) | `lib/antisurge.fbd` | Opens the recycle valve (ASV) to hold the margin at the 10 % control line | `U1_ASC_Auto` = false (the valve goes to `U1_ASC_ManualPos`, default 0 % = shut) |
-| 2. Capacity recycle (split range) | `control.fbd` | Below 20 % station load, opens the ASVs for capacity | `CapRecycleBand` = 0 |
-| 3. Surge recovery | `lib/antisurge.fbd` | Margin below `ASC_RecoveryMargin` (0 %) → valve steps fully open for 3 s, even in MANUAL | `ASC_RecoveryMargin` = −100 (the margin can't go that low, so recovery never fires) |
+| 1. UIC (anti-surge PI controller) | `AntiSurge` in `unit.fb` | Opens the recycle valve (ASV) to hold the margin at the 10 % control line | `U1_ASC_Auto` = false (the valve goes to `U1_ASC_ManualPos`, default 0 % = shut) |
+| 2. Capacity recycle (split range) | `SplitRange` in `load.fb` | Below 20 % station load, opens the ASVs for capacity | `CapRecycleBand` = 0 |
+| 3. Surge recovery | `AntiSurge` in `unit.fb` | Margin below `ASC_RecoveryMargin` (0 %) → valve steps fully open for 3 s, even in MANUAL | `ASC_RecoveryMargin` = −100 (the margin can't go that low, so recovery never fires) |
 
 ### Recipe A: watch the controller save it (layers intact)
 
+**First, everything on:**
+
 1. Station part: **Downstream demand** = `Fixed`, **Fixed demand (%)** = `15`.
-2. Speed falls to minimum (70 %). Over a minute or two, U1 MARGIN % drops toward **10**.
-3. At 10 % the UIC opens the ASV: U1 ASV % rises, the **RECYCLE** lamp lights, the orange stem slides open, and
-   the margin holds at 10 %. That is normal low-load operation.
+2. Speed falls to minimum (70 %). About a minute later capacity recycle (layer 2) starts to open the ASV: U1 ASV % rises,
+   the **RECYCLE** lamp lights and the orange stem slides open.
+3. On the bench it settled after about 3 minutes: ASV 21 % open, discharge at its 850 psig setpoint, and the margin near
+   185 %. That is normal low-load operation. The UIC has nothing to do, because layer 2 acts long before the margin gets low.
+
+**Then the UIC by itself (layer 2 off):**
+
+1. Start again with a loaded unit. Set demand to `15` as above, and `CapRecycleBand` = `0`.
+2. With no capacity recycle, U1 MARGIN % falls toward **10**, in about 2 minutes on the bench.
+3. The UIC opens the ASV a few percent at a time and holds the margin at roughly 10 to 20 %. It never reached the surge line.
+4. The UIC protects the compressor, not the pipeline, so discharge pressure keeps climbing. After about 3.5 minutes it
+   reached 950 psig and U1 shut down with **`FO_PSH` (8)**. Put `CapRecycleBand` back to `20` before then, or press **RESET**
+   afterwards.
 
 ### Recipe B: surge recovery cycling (layers 1 and 2 off)
 
 1. Same low demand as recipe A.
 2. Set `U1_ASC_Auto` = `false` and `CapRecycleBand` = `0`.
 3. The ASV closes and the margin falls through 10 % toward 0.
-4. At 0 % the recovery step fires: the ASV opens fully for 3 s, the margin jumps, then the valve shuts again.
+4. At 0 % the recovery step fires (after about 2 minutes on the bench): the ASV opens fully for 3 s, the margin jumps, then
+   the valve shuts again.
    The margin cycles around the surge line. **U1 ALARM** flickers with the surge alarm (margin below 0).
 
 ### Recipe C: real surge (all three layers off)
 
 1. Recipe B, plus `ASC_RecoveryMargin` = `-100`.
-2. Nothing opens the valve now. Here is what a bench run with the station simulator showed (timings will vary):
+2. Nothing opens the valve now. Here is what a bench run on cuttle showed, with the station simulator and one
+   unit that had just loaded (timings will vary):
 
    | Time after U1_ASC_Auto = false | What happened |
    |---|---|
-   | 0 | Margin about 120 %, speed coming down to 70 % |
-   | about 3 min | Margin reaches 10 %; nothing opens |
-   | about 3.5 min | Margin reaches 0 %: **U1 ALARM** on, surge beacon on the compressor flashes red, ASV readout in the yard says `SURGE` |
-   | the next 60–75 s | Repeated surges (the station part counted 29). MARGIN % swings between about 0 and −50, flow collapses and rebounds, vibration spikes to about 4 mils, discharge temperature rises |
-   | then | **U1 shut down, 1ST OUT = 8 `FO_PSH`.** At minimum speed with no recycle, the unit pushed more gas than the 15 % demand could take, and discharge pressure reached the 950 psig PSH setting |
+   | 114 s | Margin reaches 10 %; nothing opens |
+   | 130 s | Margin reaches 0 %: **U1 ALARM** on, surge beacon on the compressor flashes red, ASV readout in the yard says `SURGE` |
+   | the next 70 s | Repeated surges: the surge alarm came on 28 times. MARGIN % swings between about 0 and −50, flow collapses and rebounds, vibration spikes to 4.3 mils, discharge temperature rises |
+   | 199 s | **U1 shut down, 1ST OUT = 8 `FO_PSH`.** At minimum speed with no recycle, the unit pushed more gas than the 15 % demand could take, and discharge pressure reached the 950 psig PSH setting |
 
-   Vibration peaks are right at the 4.0 mil trip setting. If they stay over it for a full second, the shutdown is
+   Vibration peaks pass the 4.0 mil trip setting, but only briefly. If they stay over it for a full second, the shutdown is
    `FO_VIB` (2) instead. Whichever arrives first wins: that is exactly what a first-out is for.
 
 3. **Put it back:**
@@ -830,30 +848,38 @@ at about 30–40 % the margin settles positive without the controller. This show
 
 ### You don't set a first-out: you cause one
 
-**1ST OUT** (and the amber name readout under it) is an output of the PLC logic, not a setting. There's no
-tag or Inspector field where you type a code in. The logic writes the code of whatever shut the unit down
+**1ST OUT** (and the amber name readout under it) is an output of the control logic, not a setting. There's no
+setpoint or Inspector field where you type a code in. The logic writes the code of whatever shut the unit down
 **first**. To see a particular code, create that kind of shutdown and the logic records it.
 
-Here is how `nautilus/lib/unit_protection.ld` does it. Every cause has a rung like this one:
+Here is how `UnitProtection` in `cuttle/unit.fb` does it, in its `Latch` algorithm:
 
+```st
+IF FirstOut = FO_NONE THEN
+  IF Trips.ESD THEN FirstOut := FO_ESD;
+  ELSIF vib.Q THEN FirstOut := FO_VIB;
+  ELSIF lube.Q THEN FirstOut := FO_LUBE;
+  ...
 ```
-RUNG fo_vib (* high vibration *)
-  TripVib EQ(FirstOut, FO_NONE) { FirstOut := FO_VIB }
-```
 
-In words: *if the vibration trip is active **and** FirstOut is still empty (0), write 2.* The first cause to
-arrive passes that test and writes its code. From then on FirstOut isn't empty, so the `EQ(FirstOut, FO_NONE)`
-contact in every first-out rung stays open, and later causes can't overwrite the code.
+In words: *if FirstOut is still empty (0), write the code of the cause that is active now.* The first cause to arrive passes
+that test. From then on FirstOut isn't empty, so later causes can't overwrite the code. If two arrive at the same instant,
+the one higher in the list wins.
 
-Only **RESET** empties FirstOut again (rung `fo_clear`), and only once **every** cause has cleared. If RESET
+Protection runs whenever an input changes, not only on its 50 ms clock, so causes that arrive in different Modbus polls are
+told apart.
+
+Only **RESET** empties FirstOut again (the `Release` algorithm), and only once **every** cause has cleared. If RESET
 seems to do nothing, a cause is still active. Often it's a fault you left on or a setpoint you didn't put back.
+
+The operator screen's **Alarms** list shows the cause in words, for example *Unit 1 shut down (high vibration)*.
 
 ### Where you create the causes
 
 | To change | Where | How |
 |---|---|---|
 | A simulated fault (`u1Fault`, `u2Fault`, `slug`, `fanFail`, `ambientF`, `liquidRate`) | OIP, station part | Click anything in the yard to select **Compressor Station 410**. In the Inspector, open the **Faults** (or **Process**) group and change the setting. For example, `u1Fault` is the **Unit 1 fault** setting. |
-| A trip setpoint (`OverspeedSP`, `DischargeHiSP`) | Nautilus tag | On the dashboard at http://127.0.0.1:8081, or with `curl` (see the top of this guide). Lowering a setpoint below the normal running value makes ordinary operation trip it. |
+| A trip setpoint (`OverspeedSP`, `DischargeHiSP`) | Setpoint | In the block view at http://127.0.0.1:8081, or with `curl` (see the top of this guide). Lowering a setpoint below the normal running value makes ordinary operation trip it. |
 | An ESD | Panel or yard | Press **ESD 1** (panel) or **ESD 2** (yard gate post), or turn the **GAS** or **FIRE** selector. |
 
 ### The test cycle (same for every code)
@@ -864,8 +890,16 @@ seems to do nothing, a cause is still active. Often it's a fault you left on or 
 3. **Watch.** The unit trips, and 1ST OUT shows the number while the readout shows the name.
 4. **Remove the cause.** Set the fault back to `none`, `no` or the normal ambient, put the setpoint back,
    release the ESD button, or return the selector to NORMAL.
-5. **Press RESET.** The trip and 1ST OUT both clear, and the readout returns to `FO_NONE`. In AUTO the station
-   restarts a unit by itself.
+5. **Press RESET.** The trip and 1ST OUT both clear, and the readout returns to `FO_NONE`. If the measurement is still past
+   its limit, wait a few seconds and press again.
+
+**What restarts by itself in AUTO:**
+
+| Codes | What happens |
+|---|---|
+| 2–6 and 10 (one unit) | The other unit starts as soon as the first one trips, without waiting for RESET |
+| 7, 8 and 9 (both units) | A unit starts after RESET, once both have finished their shutdown |
+| 1 (station ESD) | Nothing. RESET leaves the station DOWN, so press **STN START** |
 
 ### Worked example: getting `FO_VIB` (2)
 
@@ -884,11 +918,11 @@ seems to do nothing, a cause is still active. Often it's a fault you left on or 
 | 1 | `FO_ESD` | **ESD 1** or **ESD 2** button, or the **GAS** selector for 2 s, or **FIRE** | Station ESD: STATION shows `ESD`, the yard blows down through the stack, **both** units show `FO_ESD` | Release the button, or return the selector to NORMAL |
 | 2 | `FO_VIB` | Station part: **Unit 1 fault** = `vibration` | ALARM at 2.5 mils. Shutdown at 4.0 mils held for 1 s, about 30 s after the fault is set | **Unit 1 fault** = `none` |
 | 3 | `FO_LUBE` | **Unit 1 fault** = `lube`, **while the unit is running** | Lube oil pressure drops to 11 psig: ALARM below 25 psig, shutdown below 15 psig held for 3 s | **Unit 1 fault** = `none` |
-| 4 | `FO_T5` | **Unit 1 fault** = `exhaust`, while running | T5 (exhaust temperature) climbs: ALARM at 1,080 °F, shutdown at 1,150 °F held for 2 s | **Unit 1 fault** = `none` |
-| 5 | `FO_OVERSPEED` | Tag `OverspeedSP` = `65` while U1 is loaded (it runs at 70 % or more) | Immediate shutdown, no delay | `OverspeedSP` = `105` |
-| 6 | `FO_FLAME` | **Unit 1 fault** = `flameout` while running, **or** `failToLight` before a start | Flameout: the flame lamp goes dark and the unit shuts down after 1 s. Fail to light: the unit cranks, sits in IGNITE for 6 s, then shuts down | **Unit 1 fault** = `none` |
+| 4 | `FO_T5` | **Unit 1 fault** = `exhaust`, while running | T5 (exhaust temperature) climbs: ALARM at 1,080 °F, shutdown at 1,150 °F held for 2 s, about 14 s after the fault is set | **Unit 1 fault** = `none` |
+| 5 | `FO_OVERSPEED` | Setpoint `OverspeedSP` = `65` while U1 is loaded (it runs at 70 % or more) | Immediate shutdown, no delay | `OverspeedSP` = `105` |
+| 6 | `FO_FLAME` | **Unit 1 fault** = `flameout` while running, **or** `failToLight` before a start | Flameout: the flame lamp goes dark and the unit shuts down after 1 s. Fail to light: the unit cranks, sits in IGNITE for 6 s, then shuts down, about 50 s after START | **Unit 1 fault** = `none` |
 | 7 | `FO_SCRUBBER` | Station part: **Liquid slug into the scrubber** (`slug`) = `yes`. To force it, also raise **Condensate** (`liquidRate`) | The scrubber level climbs and LV-110 dumps at 60 %. If the dump can't keep up, LSHH-110 trips after 1 s and **both** units show `FO_SCRUBBER` | `slug` = `no`, `liquidRate` = `0.5`, and wait for the level to fall |
-| 8 | `FO_PSH` | Tag `DischargeHiSP` = `840`, below the 850 psig setpoint PIC-102 holds. Or run recipe C in Part 1 | Discharge at or above the setting for 2 s: **both** units shut down, without a station ESD | `DischargeHiSP` = `950` |
+| 8 | `FO_PSH` | Setpoint `DischargeHiSP` = `840`, below the 850 psig setpoint PIC-102 holds. Or run recipe C in Part 1 | Discharge at or above the setting for 2 s: **both** units shut down, without a station ESD. A unit that has just loaded needs 2 to 3 minutes to raise the pressure that far | `DischargeHiSP` = `950` |
 | 9 | `FO_TSH` | Station part: **Aftercooler fans failed** (`fanFail`) = `yes` **and** **Ambient temperature (F)** (`ambientF`) = `105` | TT-105 discharge temperature rises: alarm at 125 °F, **both** units shut down at 135 °F held for 5 s. It can take a few minutes | `fanFail` = `no`, `ambientF` = `92`, and wait for TT-105 to cool |
 | 10 | `FO_START` | **Unit 1 fault** = `lube` **before** starting U1 (unit at `STOPPED`), then start it | PRELUBE waits for 20 psig of lube oil, which never comes (11 psig). After 20 s the step times out and the unit shuts down with `FO_START` (21 s on the bench) | **Unit 1 fault** = `none` |
 
@@ -914,7 +948,7 @@ and blow down its gas.
 #### Two kinds in this project
 
 **Station blowdown: BDV-104** (the **BLOWDOWN** stack in the yard). This happens on a station ESD, code 1
-`FO_ESD`. The causes are ESD 1, ESD 2, gas detected, fire, or PSHH-102. Per `nautilus/protection.ld`:
+`FO_ESD`. The causes are ESD 1, ESD 2, gas detected, fire, or PSHH-102. Per `StationProtection` in `cuttle/station.fb`:
 
 - SV-101 (suction) and DV-102 (discharge) close and isolate the station from the pipeline.
 - BV-103 (bypass) opens, so pipeline gas flows around the station.
@@ -923,7 +957,7 @@ and blow down its gas.
   the stack.
 - Every unit shuts down.
 
-**Unit blowdown: each unit's case vent.** On any unit shutdown (every first-out code), `unit_protection.ld`
+**Unit blowdown: each unit's case vent.** On any unit shutdown (every first-out code), `UnitProtection`
 closes that unit's suction and discharge valves (USV and UDV) and opens its case vent. That blows down only
 that compressor, while the rest of the station can keep running. When the unit starts again, the sequencer
 closes the vent and repressurizes the case before opening the discharge valve.
@@ -948,10 +982,10 @@ every start and stop:
    tolerance, before it opens the discharge valve. Opening a valve against a large pressure difference would
    slam gas into the case and stress the seals and the valve.
 
-`nautilus/lib/unit_sequencer.st` asks for the vent closed only in the middle of the sequence:
+`UnitSequencer` asks for the vent closed only in the middle of the sequence:
 
-```
-VentCloseReq := (Step >= PRESSURIZE) AND (Step <= RUNDOWN);
+```st
+Want.VentClose := (Step >= 3) AND (Step <= 12);   (* PRESSURIZE to RUNDOWN *)
 ```
 
 | Step | Vent | Why |
@@ -962,14 +996,13 @@ VentCloseReq := (Step >= PRESSURIZE) AND (Step <= RUNDOWN);
 | POSTLUBE, back to STOPPED | Open | Normal-stop blowdown |
 | SHUTDOWN (any trip) | **Open** | The protection refuses the close request on any trip or station ESD |
 
-The protection in `unit_protection.ld` has the final say:
+`UnitProtection` has the final say:
 
-```
-RUNG cmd_vent
-  VentCloseReq /Trip /StationESD ( VentCloseCmd )
+```st
+Cmd.Vent_CloseCmd := Want.VentClose AND NOT Trip;
 ```
 
-Even if the sequencer is asking for the vent closed, a trip opens it in the same scan. The `U1_ZSC_Vent` and
+Even if the sequencer is asking for the vent closed, a trip opens it at once. The `U1_ZSC_Vent` and
 `U2_ZSC_Vent` limit switches confirm the vent is closed, and the sequencer won't leave PRESSURIZE without that
 confirmation.
 
@@ -1014,14 +1047,11 @@ steps out of the way when it isn't.
 
 #### When it's open
 
-`nautilus/sequence.st` asks for the bypass closed in **only one station state**, and `protection.ld` refuses
-even that on an ESD:
+`Station` in `cuttle/station.fb` asks for the bypass closed in **only one station state**, `ONLINE`, by setting
+`WantBypassShut`. `StationProtection` refuses even that on an ESD:
 
-```
-BV103_CloseReq := StationState = ONLINE;
-
-RUNG bv_cmd
-  BV103_CloseReq /StationESD ( BV103_CloseCmd )
+```st
+Cmd.BV103_CloseCmd := WantBypassShut AND NOT ESD;
 ```
 
 | Station state | BV-103 | Gas path |
@@ -1081,12 +1111,7 @@ mainline  └─ SV-101 ─ V-110 ─ suction header ─ C-1/C-2 ─ discharge h
 
 #### When they open
 
-`nautilus/sequence.st` requests them by station state:
-
-```
-SV101_Req := (StationState >= PRESSURIZING) AND (StationState <= STOPPING);
-DV102_Req := (StationState >= READY)        AND (StationState <= STOPPING);
-```
+Each state of `Station` sets `WantSV` and `WantDV` as it is entered, and `StationProtection` turns them into commands:
 
 | Station state | SV-101 | DV-102 | What's happening |
 |---|---|---|---|
@@ -1105,7 +1130,7 @@ station moves to READY only when **both** of these are true:
 - **ZSO-101** confirms SV-101 is actually open
 - suction pressure PT-101 is within **25 psi** (`PressurizedDP`) of upstream pressure PT-100
 
-If that doesn't happen within **60 s**, the station falls back to DOWN and raises **StationStartFail**, which
+If that doesn't happen within **60 s**, the station falls back to DOWN and raises **`station.StartFail`**, which
 sets the general alarm. A stuck valve or a big leak in the yard would show up this way.
 
 Real stations usually fill through a small **pressurizing valve** piped around the large SV. Slamming a big
@@ -1114,13 +1139,11 @@ SV-101 do the filling.
 
 #### DV-102: the equalizing interlock
 
-DV-102 has a protection that SV-101 doesn't need. From `protection.ld`:
+DV-102 has a protection that SV-101 doesn't need. From `StationProtection`:
 
-```
-RUNG dv_equalized
-  LT(SUB(PT103_Mainline, PT102_Discharge), DVEqualizeSP) ( DV102_Equalized )
-RUNG dv_cmd
-  DV102_Req /StationESD [ DV102_Equalized | DV102_OpenCmd ] ( DV102_OpenCmd )
+```st
+equalized := Yard.PT103_Mainline - Yard.PT102_Discharge < SP.DVEqualizeSP;
+Cmd.DV102_OpenCmd := WantDV AND NOT ESD AND (equalized OR Cmd.DV102_OpenCmd);
 ```
 
 - DV-102 may open only when the discharge header (PT-102) is no more than **50 psi below** the downstream
@@ -1128,7 +1151,7 @@ RUNG dv_cmd
   **backward** into a low-pressure header and slam the check valves and the cooler.
 - If the header is **above** the mainline, for example after a stop when it was left full, that's fine: gas
   just flows out downstream. The test is one-sided for that reason.
-- Once DV-102 opens, it **seals in**: `DV102_OpenCmd` is in parallel with the equalized contact. The valve then
+- Once DV-102 opens, it **seals in**: the command is ORed with `equalized`. The valve then
   stays open even when PT-102 moves around during compression. Only the end of the request or an ESD closes it.
 
 Units also depend on it. The unit sequencer's **OPEN DISCHARGE** step waits for **ZSO-102** (DV-102 open) before
@@ -1198,11 +1221,11 @@ range, 5 %, is the **LEL** (lower explosive limit). Gas detectors read in **% of
 
 Tripping at 40 % LEL leaves a wide margin: the station shuts down while the air is still far too lean to burn.
 
-**The 2 s confirmation**, from `protection.ld`:
+**The 2 s confirmation**, from `StationProtection`:
 
-```
-RUNG gas_confirm (* GD-201 must hold 2 s, so one spurious reading doesn't blow the station down *)
-  GD201_Gas gasTmr:TON(PT := T#2S) ( GasConfirmed )
+```st
+(* GD-201 must hold 2 s, so one spurious reading doesn't blow the station down *)
+gasTmr(IN := Panel.GD201_Gas, PT := T#2S);
 ```
 
 Gas detectors can give brief false readings from electrical noise, a draft carrying a puff of exhaust, or a
@@ -1219,9 +1242,9 @@ two.
 
 **Fire has no delay** in the PLC:
 
-```
-RUNG esd_demand
-  [ /ESD1_PB_NC | /ESD2_PB_NC | GasConfirmed | FD202_Fire | GE(PT102_Discharge, DischargeHHSP) ] ( ESDDemand )
+```st
+demand := NOT Panel.ESD1_PB_NC OR NOT Panel.ESD2_PB_NC OR gasTmr.Q OR Panel.FD202_Fire
+          OR (Yard.PT102_Discharge >= SP.DischargeHHSP);
 ```
 
 `FD202_Fire` goes straight into the ESD with no timer. Gas is a **warning** that something might ignite. Fire means
@@ -1237,24 +1260,24 @@ Either one latches the full **station ESD**, the same as pressing ESD 1:
 3. **BV-103 opens**, so the pipeline keeps flowing around the station.
 4. **Every unit trips**: fuel off, USV and UDV closed, case vents open. Both units show **`FO_ESD` (1)**.
 
-The station's own first-out, `ESD_FirstOut` (see "Station-level first-out" below), records which cause it was:
+The station's own first-out, `esd.FirstOut` (see "Station-level first-out" below), records which cause it was:
 **3** for gas, **4** for fire.
 
 #### The first-out race in the acceptance test
 
-`nautilus/compressor_station_test.yaml` checks this exact behavior:
+`cuttle/compressor_station_test.yaml` checks this exact behavior:
 
 ```yaml
 - name: gas must hold 2 s, and the first-out keeps the first cause when fire follows
-  given: { GD201_Gas: true }
   steps:
+    - given: { GD201_Gas: true }
     - advance: 1.9s
-      expect: { StationESD: false, L_GasDetected: true }   # lamp on, no ESD yet
+      expect: { esd.ESD: false, L_GasDetected: true }      # lamp on, no ESD yet
     - advance: 0.2s
-      expect: { StationESD: true, ESD_FirstOut: 3 }        # 2 s passed: gas ESD
+      expect: { esd.ESD: true, esd.FirstOut: 3 }           # 2 s passed: gas ESD
     - given: { FD202_Fire: true }
-      scans: 2
-      expect: { ESD_FirstOut: 3, L_FireDetected: true }    # fire follows, but gas stays first
+      advance: 200ms
+      expect: { esd.FirstOut: 3, L_FireDetected: true }    # fire follows, but gas stays first
 ```
 
 That's a realistic sequence: a leak is detected, the station ESDs, and **then** the gas cloud ignites. The
@@ -1263,7 +1286,7 @@ the operator knows about both.
 
 #### Resetting
 
-**RESET** clears the ESD only once **every** cause is gone (`esd_reset`). Return both selectors to **NORMAL**, then
+**RESET** clears the ESD only once **every** cause is gone (the `Release` algorithm). Return both selectors to **NORMAL**, then
 press RESET. While gas is still present or a flame is still seen, RESET does nothing. You can't restart into a
 hazard.
 
@@ -1333,7 +1356,7 @@ the compressors.
 
 #### How the level is controlled
 
-The liquid in the bottom must be removed. `protection.ld` handles it with these levels on LT-110:
+The liquid in the bottom must be removed. `Auxiliaries` drains it and `StationProtection` guards it, with these levels on LT-110:
 
 | Level (LT-110) | Device | Action |
 |---|---|---|
@@ -1375,7 +1398,7 @@ next one is needed. Code 8 `FO_PSH` is the third layer:
 | 850 psig | **PIC-102** control (`DischargeSP`) | Normal: the controller holds the pressure here by adjusting station load |
 | 925 psig | **PAH-102** alarm (`DischargeHiAlmSP`) | Warns the operator |
 | 950 psig, held for 2 s | **PSH-102** (`DischargeHiSP`) | Shuts down both units, `FO_PSH` (8) |
-| 985 psig | **PSHH-102** (`DischargeHHSP`) | Station ESD: isolates the station and blows it down, `ESD_FirstOut` = 5 |
+| 985 psig | **PSHH-102** (`DischargeHHSP`) | Station ESD: isolates the station and blows it down, `esd.FirstOut` = 5 |
 | 1,000 psig | **MAOP** | Design limit of the piping |
 | 1,010 psig | **PSV-105** | Lifts mechanically and vents gas until the pressure drops |
 
@@ -1397,8 +1420,8 @@ seat can be damaged so the valve leaks afterwards.
 The PLC **doesn't control** PSV-105. It only watches it:
 
 - **ZSO-105** is a position switch that's on when the valve is lifting (`ZSO105_PSV`).
-- It lights the **PSV lifting** lamp on the panel (`L_PSVLifting`, rung `l_psv` in `protection.ld`) and sets the
-  general alarm (`AnyAlarm`).
+- It lights the **PSV lifting** lamp on the panel (`L_PSVLifting`, set by `PanelDisplay`) and sets the
+  general alarm (`display.AnyAlarm`).
 
 A PSV lift is always a reportable event. It means every control and trip layer below it failed to hold the
 pressure. After a lift, the valve is usually inspected, because it may not reseat tightly.
@@ -1441,7 +1464,7 @@ weaker as the day gets hotter.
 
 #### How the PLC controls it
 
-`nautilus/protection.ld` stages the two fans on **TT-105**, the gas temperature measured after the cooler:
+`Auxiliaries` in `cuttle/station.fb` stages the two fans on **TT-105**, the gas temperature measured after the cooler:
 
 | Fan | On at | Off at |
 |---|---|---|
@@ -1452,9 +1475,8 @@ Each fan runs as a latch with a **dead band**: it turns on at the higher tempera
 cools to the lower one. That keeps the fans from starting and stopping repeatedly, which wears out motors and
 belts. The LV-110 scrubber dump uses the same idea.
 
-```
-RUNG fan1
-  [ GE(TT105_Discharge, Fan1OnSP) | E301_Fan1Cmd ] /LE(TT105_Discharge, Fan1OffSP) ( E301_Fan1Cmd )
+```st
+Cmd.E301_Fan1Cmd := (Yard.TT105_Discharge >= SP.Fan1OnSP OR Cmd.E301_Fan1Cmd) AND NOT (Yard.TT105_Discharge <= SP.Fan1OffSP);
 ```
 
 In the simulator, cooling depends on how many fans are running:
@@ -1508,16 +1530,20 @@ This shows the "first" in first-out:
 
 1. Set **Unit 1 fault** = `vibration`.
 2. Within about 20 s, before the vibration trips the unit, press **ESD 1**.
-3. 1ST OUT reads `FO_ESD`, not `FO_VIB`. The vibration keeps rising and trips afterwards, but the ESD got there
-   first, so its code stays.
+3. 1ST OUT reads `FO_ESD`, not `FO_VIB`, although the vibration was already climbing. The ESD got there first. With the
+   unit stopping, the vibration falls away and never reaches its trip.
+
+To see a later cause that does arrive and is ignored, turn the selector to **GAS**, wait for the ESD, then turn on **FIRE**.
+`esd.FirstOut` stays at 3.
 
 The acceptance test `gas must hold 2 s, and the first-out keeps the first cause when fire follows` in
-`nautilus/compressor_station_test.yaml` checks the same behavior.
+`cuttle/compressor_station_test.yaml` checks the same behavior.
 
 ### Station-level first-out
 
-The station ESD keeps its own first-out in the `ESD_FirstOut` tag (`protection.ld`). It uses the same "write
-only while empty" rungs. It isn't on the panel, so read it on the Nautilus dashboard:
+The station ESD keeps its own first-out in `esd.FirstOut` (`StationProtection`), with the same "write
+only while empty" rule. It isn't on the panel. The operator screen's alarm list gives it in words, and the block view as a
+number:
 
 | Code | Cause |
 |---|---|
@@ -1538,40 +1564,44 @@ drops out**, without the operator starting and stopping units by hand. The **lea
 the base load. The **lag** unit is the standby: it starts only when the lead can't keep up, takes over when the
 lead is shut down, and stops again when demand falls.
 
-It's all in `nautilus/sequence.st`, in the `lead/lag` section.
+It's all in the `LeadLag` block in `cuttle/station.fb`, which decides every 100 ms.
 
 ### The two panel selectors
 
-| Selector | Tag | Positions |
+| Selector | Point | Positions |
 |---|---|---|
-| **Lead/lag** | `SS_AutoSequence` | **AUTO**: the PLC starts and stops units. **MAN**: only the unit START and STOP buttons do |
+| **Lead/lag** | `SS_AutoSequence` | **AUTO**: the PLC starts and stops units. **MAN**: only the unit START and STOP buttons do, on the panel or the operator screen |
 | **Lead unit** | `SS_LeadUnit2` | Unit 1 leads (default) or unit 2 leads |
 
-In MAN, nothing happens automatically. The panel's U1 and U2 START and STOP buttons are the only way to start or
-stop a unit. In AUTO, the buttons still work, and the PLC adds its own start and stop requests:
+In MAN, nothing starts automatically. The U1 and U2 START and STOP buttons are the only way to start or stop a single
+unit. (STN STOP and the shutdowns still stop them.) In AUTO, the buttons still work, and the PLC adds its own start and stop requests. `LeadLag` sends them to each unit, where
+`UnitSense` combines them with the buttons:
 
-```
-U1_StartReq := U1_PB_Start OR (startLead AND NOT leadIs2) OR (startLag AND leadIs2);
+```st
+edge(CLK := In.PB_Start OR Start);
+StartEdge := edge.Q OR askedStart;                  (* askedStart: the operator screen *)
+StopReq := NOT In.PB_Stop_NC OR Stop OR askedStop;
 ```
 
 ### The four rules in AUTO
 
 **1. Start the lead when the station is ready.**
 
-```
-startLead := autoMode AND StationReady AND noneRunning AND leadAvail;
+```st
+idle := Done1 AND Done2;
+startLead := auto AND Ready AND idle AND leadAvail;
 ```
 
-When the station reaches READY with no unit running, the lead starts. This is why the guide says "In AUTO the
-station restarts a unit by itself" after RESET.
+When the station reaches READY with no unit running, the lead starts. This is also why a unit
+starts by itself after RESET once both have been shut down (codes 7, 8 and 9).
 
 **2. If the lead can't start, start the lag instead.**
 
-```
-startLag := autoMode AND StationReady AND ((noneRunning AND NOT leadAvail AND lagAvail) OR lagStartTmr.Q);
+```st
+startLag := auto AND Ready AND ((idle AND NOT leadAvail AND lagAvail) OR lagStart.Q);
 ```
 
-A unit is **available** when it's stopped and not shut down (`Available := (Step = STOPPED) AND NOT Trip`). If
+A unit is **available** when it's stopped and not shut down (`Available := (Step = 0) AND NOT Trip`). If
 the lead is tripped and waiting for RESET, it isn't available, so the lag starts in its place. This covers a lead
 trip **while running** too: once the tripped lead reaches its SHUTDOWN step and nothing else is running, the lag
 starts automatically. A **unit** trip (codes 2–6 and 10) therefore costs one unit, not the whole station. A
@@ -1579,11 +1609,9 @@ starts automatically. A **unit** trip (codes 2–6 and 10) therefore costs one u
 
 **3. Start the lag when the lead is at full load and still falling short.**
 
-```
-lagStartTmr(IN := autoMode AND StationOnline AND leadLoaded AND lagIdle
-                  AND (StationLoad >= LagStartLoadSP)                   (* 95 % *)
-                  AND (PT102_Discharge < DischargeSP - LagStartBelowSP), (* 15 psi below SP *)
-            PT := T#20S);
+```st
+lagStart(IN := auto AND Online AND leadLoaded AND lagAvail AND (Load >= SP.LagStartLoadSP)
+               AND (Yard.PT102_Discharge < SP.DischargeSP - SP.LagStartBelowSP), PT := T#20S);
 ```
 
 All of these must hold for **20 s**:
@@ -1599,8 +1627,8 @@ turbine. Starts are expensive: each one wears the hot parts, and the start seque
 
 **4. Stop the lag when both units are barely loaded.**
 
-```
-lagStopTmr(IN := autoMode AND bothLoaded AND (StationLoad <= LagStopLoadSP), PT := T#30S);  (* 25 % *)
+```st
+lagStop(IN := auto AND Loaded1 AND Loaded2 AND (Load <= SP.LagStopLoadSP), PT := T#30S);
 ```
 
 With both units loaded and station load at **25 % or less** for **30 s**, the lag stops (UNLOAD, COOLDOWN,
@@ -1617,11 +1645,11 @@ start again. That cycling wears out turbines quickly.
 
 ### How the units share load
 
-`control.fbd` turns one **station load** signal into one **speed** for every loaded unit:
+`SplitRange` turns one **station load** signal into one **speed**, `load.LoadSpeed`. In each unit, `UnitOutputs` uses it
+only when the unit is loaded:
 
-```
-U1_SpeedRef := SEL(U1_Loaded, U1_SeqSpeed, LoadSpeed);
-U2_SpeedRef := SEL(U2_Loaded, U2_SeqSpeed, LoadSpeed);
+```st
+Out.SpeedRef := SEL(Loaded, IdleRef, LoadSpeed);
 ```
 
 A unit that's starting or stopping follows its own sequence's idle speed. Once loaded, it follows the station's
@@ -1638,7 +1666,7 @@ units use more advanced **load sharing** that balances each unit's distance from
 
 ### The acceptance tests
 
-`nautilus/compressor_station_test.yaml` checks the basics:
+`cuttle/compressor_station_test.yaml` checks the basics:
 
 | Test | What it proves |
 |---|---|
@@ -1679,17 +1707,17 @@ station part's **Downstream demand** = `Swing` setting imitates that daily cycle
 
 ### The control loop
 
-From `nautilus/control.fbd`:
+`LoadControl` in `cuttle/load.fb` holds the whole loop. PIC-102 is `load.pic102`, a `DischargePIC`:
 
 ```
 PT-102 ──► PIC-102 (PI) ──┐
-                          ├─► LOW SELECT ──► StationLoad (0–100 %) ──► split range ──┬─► unit speed (70–102 %)
+                          ├─► LOW SELECT ──► load.Load (0–100 %) ──► split range ──┬─► unit speed (70–102 %)
 PT-101 ──► PIC-101 (PI) ──┘                                                          └─► capacity recycle (ASVs)
 ```
 
-```
-dischPic : PID(AUTO := StationOnline, PV := PT102_Discharge, SP := DischargeSP, KP := PIC_Kp, KI := PIC_Ki,
-               CV_MAN := 0.0, CV_MIN := 0.0, CV_MAX := LoadLimitHi, DIRECT := FALSE, DT := ControlDtS)
+```st
+pid1(AUTO := Online, PV := Yard.PT102_Discharge, SP := SP.DischargeSP, KP := SP.PIC_Kp, KI := SP.PIC_Ki,
+     CV_MAN := 0.0, CV_MIN := 0.0, CV_MAX := Limit, DIRECT := FALSE, DT := DT);
 ```
 
 | Part | Value | Meaning |
@@ -1700,7 +1728,7 @@ dischPic : PID(AUTO := StationOnline, PV := PT102_Discharge, SP := DischargeSP, 
 | Action | **Reverse** (`DIRECT := FALSE`) | Pressure **below** setpoint raises the load. Pressure **above** setpoint lowers it |
 | Kp | 0.8 % per psi | 10 psi low gives an immediate 8 % more load |
 | Ki | 0.03 repeats/s | About 33 s integral time. The integral keeps raising the load until the error is gone |
-| AUTO | Only when `StationOnline` | Otherwise the output tracks 0 % |
+| AUTO | Only when `station.Online` | Otherwise the output tracks 0 % |
 
 **Why the output tracks 0 when not online.** With no unit loaded, the PID isn't controlling anything. If it kept
 integrating, it would wind up to 100 % while the station started, and the first unit would load straight to full
@@ -1710,11 +1738,11 @@ bumpless transfer).
 ### From load to speed and recycle: the split range
 
 **Split range** means one controller output drives two final elements, one after the other, each over its own
-part of the output range. Here the controller output is **StationLoad** (0–100 %), the low select of PIC-102 and
+part of the output range. Here the controller output is **station load** (0–100 %), the low select of PIC-102 and
 PIC-101. The two final elements are the **unit speed** and the **anti-surge valves** (ASVs), used as recycle
 valves for capacity:
 
-| StationLoad | Unit speed | ASV (capacity recycle) |
+| Station load | Unit speed | ASV (capacity recycle) |
 |---|---|---|
 | 0 % | 70 % (minimum) | 100 % open |
 | 10 % | 70 % | 50 % open |
@@ -1742,7 +1770,7 @@ Without another handle:
 
 1. the units keep pushing more gas into the discharge header than the pipeline takes away
 2. discharge pressure climbs past the 850 psig setpoint
-3. PIC-102 drives StationLoad to 0 %, but 0 % still means 70 % speed
+3. PIC-102 drives station load to 0 %, but 0 % still means 70 % speed
 4. pressure keeps climbing through PAH-102 (925 psig) to the PSH-102 trip at 950 psig
 
 Recipe C in Part 1 shows exactly this. With capacity recycle turned off, a 15 % demand trips the unit on `FO_PSH`.
@@ -1760,7 +1788,7 @@ Because the two controllers answer different questions:
 |---|---|---|
 | Protects | The **compressor** from surge | The **pipeline** from overpressure |
 | Measures | Surge margin (flow and pressure ratio) | Discharge pressure, through PIC-102 |
-| Opens the ASV when | Margin falls toward the 10 % control line | StationLoad falls below 20 % |
+| Opens the ASV when | Margin falls toward the 10 % control line | Station load falls below 20 % |
 | Cares about discharge pressure | No | Yes, that's its whole job |
 
 At minimum speed with low demand, the compressor can still be **comfortably away from surge**: plenty of flow
@@ -1768,20 +1796,20 @@ through it, with a margin well above 10 %. The UIC sees nothing wrong and keeps 
 discharge pressure is rising, because that flow has nowhere to go. Only the pressure loop knows that, so the
 pressure loop needs a way to open the valve. The split range gives it one.
 
-In practice the two often end up working together. Once capacity recycle has cut net flow far enough, the
-compressor's own flow falls too, the margin drops toward 10 %, and the UIC adds whatever more opening surge
-protection needs.
+With both working, capacity recycle normally opens the valve first and also keeps the margin high. At 15 % demand on the
+bench it held the margin near 185 %, so the UIC stayed idle. The UIC is there for when that isn't enough. Recipe A in Part 1
+shows each one alone.
 
 #### The arithmetic
 
-From `nautilus/control.fbd`, network `Split range: station load to unit speed and capacity recycle`. With
+From the `SplitRange` block in `cuttle/load.fb`, written out as two legs. With
 B = `CapRecycleBand`:
 
 ```
-speed leg      speedFrac       = LIMIT(0, (StationLoad − B) / (100 − B), 1)
+speed leg      speedFrac       = LIMIT(0, (Load − B) / (100 − B), 1)
                LoadSpeed       = MinSpeedSP + speedFrac × (MaxSpeedSP − MinSpeedSP)
 
-recycle leg    recycleFrac     = LIMIT(0, (B − StationLoad) / B, 1)
+recycle leg    recycleFrac     = LIMIT(0, (B − Load) / B, 1)
                CapacityRecycle = recycleFrac × 100
 ```
 
@@ -1795,7 +1823,7 @@ Each leg turns its share of the load range into a fraction from 0 to 1 and scale
 
 Two worked points with the defaults (B = 20, speed 70–102 %):
 
-| StationLoad | Speed leg | Recycle leg | Result |
+| Station load | Speed leg | Recycle leg | Result |
 |---|---|---|---|
 | 12 % | (12 − 20) / 80 = −0.1, clamped to 0 | (20 − 12) / 20 = 0.4 | 70 % speed, ASVs 40 % open |
 | 45 % | (45 − 20) / 80 = 0.3125 | (20 − 45) / 20 = −1.25, clamped to 0 | 70 + 0.3125 × 32 = 80 % speed, ASVs closed |
@@ -1806,7 +1834,7 @@ pushing speed past maximum or the valve past fully open.
 
 #### No gap and no overlap
 
-At exactly StationLoad = B, both legs sit at their resting ends: recycle just shut, speed just at minimum. That
+At exactly station load = B, both legs sit at their resting ends: recycle just shut, speed just at minimum. That
 is a deliberate choice. The two alternatives both cause trouble:
 
 - **A gap (dead band)** between the legs, for example recycle shut at 15 % but speed only rising from 25 %: a
@@ -1822,22 +1850,22 @@ With the legs meeting at one point, there's exactly one final element moving at 
 **`LoadSpeed`** goes to each unit's speed reference, but only while that unit is loaded. A unit that is starting
 or stopping follows its sequencer's idle speed instead:
 
-```
-U1_SpeedRef := SEL(U1_Loaded, U1_SeqSpeed, LoadSpeed);
+```st
+Out.SpeedRef := SEL(Loaded, IdleRef, LoadSpeed);
 ```
 
 So two loaded units always run at the same speed and share the load evenly (Part 3).
 
-**`CapacityRecycle`** goes to each anti-surge block as its `CapacityPos` input. Inside `lib/antisurge.fbd` the
+**`CapacityRecycle`** goes to each anti-surge block as its `CapacityPos` input. Inside `AntiSurge` the
 valve opens to the **largest** of everything that wants it open:
 
-```
-Out := MAX(MAX(uic.CV, CLOSED), CapacityPos);
+```st
+Pos := MAX(MAX(uic.CV, 0.0), CapacityPos);
 ```
 
 Capacity recycle can open the valve further but never close it below what surge protection asks for. The UIC,
-the 3 s recovery step and the Force (valve full open while the unit isn't loaded) all still win when they ask for
-more. The output then goes to the valve as a close demand, `100 − Out`, so the valve still fails open.
+the 3 s recovery step and the not-loaded rule (valve fully open) all still win when they ask for
+more. The output then goes to the valve as a close demand, `100 − Pos`, so the valve still fails open.
 
 Both ASVs receive the same `CapacityRecycle`, just as both turbines receive the same `LoadSpeed`.
 
@@ -1856,18 +1884,18 @@ is active. This project keeps one set of gains for simplicity.
 
 **Station start.** Before the station is online, PIC-102 tracks 0 %, so the split range asks for minimum speed and
 full capacity recycle. The acceptance test `offline, the split range asks for minimum speed and full capacity
-recycle` checks this. While the unit is still in its start sequence, Force holds the ASV fully open anyway. When
-the unit reaches `LOADED_STEP`, PIC-102 starts raising StationLoad from 0. The first 20 % of its travel closes the
+recycle` checks this. While the unit is still in its start sequence, the not-loaded rule holds the ASV fully open anyway. When
+the unit reaches `LOADED_STEP`, PIC-102 starts raising station load from 0. The first 20 % of its travel closes the
 ASV, and only then does the unit speed up. That's why the README describes the ASV closing from 100 % when the
 station goes online.
 
-**Demand falling.** Discharge pressure rises above 850 psig. PIC-102 is reverse acting, so it lowers StationLoad.
+**Demand falling.** Discharge pressure rises above 850 psig. PIC-102 is reverse acting, so it lowers station load.
 Above 20 %, the units slow down. At 20 % they reach minimum speed. Below 20 %, the ASVs start to open, and net
 throughput keeps falling with the speed unchanged.
 
 **Demand rising again.** The same path in reverse: first the ASVs close, then the units speed up.
 
-**Suction override.** PIC-101 can take StationLoad below 20 % when suction is too low. Capacity recycle then opens
+**Suction override.** PIC-101 can take station load below 20 % when suction is too low. Capacity recycle then opens
 the ASVs, which cuts the station's net draw on the suction header and helps suction recover. The acceptance test
 for the override checks that PIC-101 cuts the load below 20 %.
 
@@ -1887,20 +1915,20 @@ station alone.
   low flow, but the speed leg gets steeper (1 % of load is 0.46 % of speed instead of 0.4 %).
 - **100 %**: all recycle. The units stay at minimum speed, which is a test case rather than a way to run.
 
-The spans are guarded with `MAX(…, 0.1)` (`loadSpan = MAX(100 − B, 0.1)` and `bandSpan = MAX(B, 0.1)`), so neither
+The spans are guarded, as `MAX(100.0 - SP.CapRecycleBand, 0.1)` and `MAX(SP.CapRecycleBand, 0.1)`, so neither
 end of that range divides by zero.
 
 #### Trying the split range in the simulator
 
-1. Station ONLINE, one unit loaded. On the Nautilus dashboard, watch `StationLoad`, `LoadSpeed` and
-   `CapacityRecycle`.
-2. Station part: **Downstream demand** = `Fixed`, **Fixed demand (%)** = `50`. StationLoad settles above 20 %,
+1. Station ONLINE, one unit loaded. In the block view, watch `load.Load`, `load.LoadSpeed` and
+   `load.CapacityRecycle`. (The operator screen shows the load, and trends it with both speeds.)
+2. Station part: **Downstream demand** = `Fixed`, **Fixed demand (%)** = `50`. Station load settles above 20 %,
    `LoadSpeed` is above 70 % and `CapacityRecycle` is 0.
-3. Lower the fixed demand to `15`. StationLoad falls through 20 %. `LoadSpeed` stops at 70 %, then
+3. Lower the fixed demand to `15`. Station load falls through 20 %. `LoadSpeed` stops at 70 %, then
    `CapacityRecycle` starts to rise. The **RECYCLE** lamp lights once the ASV is more than 5 % open, and U1 ASV %
    rises on the panel.
-4. Compare `U1_ASV_Open` with `CapacityRecycle`. When they're equal, capacity recycle is setting the valve. When
-   `U1_ASV_Open` is larger, the UIC is asking for more to protect the margin.
+4. Compare `unit1.uic.Pos` with `CapacityRecycle`. When they're equal, capacity recycle is setting the valve. When
+   `unit1.uic.Pos` is larger, the UIC is asking for more to protect the margin.
 5. Raise the demand back to `50`. The ASV closes first, then speed rises.
 
 ### PIC-101: the suction override
@@ -1930,11 +1958,11 @@ is that rule.
 
 #### How it works
 
-From `nautilus/control.fbd`:
+PIC-101 is `load.pic101`, a `SuctionPIC`:
 
-```
-suctPic : PID(AUTO := StationOnline, PV := PT101_Suction, SP := SuctionMinSP, KP := SPIC_Kp, KI := SPIC_Ki,
-              CV_MAN := 100.0, CV_MIN := 0.0, CV_MAX := LoadLimitHi, DIRECT := TRUE, DT := ControlDtS)
+```st
+pid1(AUTO := Online, PV := Yard.PT101_Suction, SP := SP.SuctionMinSP, KP := SP.SPIC_Kp, KI := SP.SPIC_Ki,
+     CV_MAN := 100.0, CV_MIN := 0.0, CV_MAX := Limit, DIRECT := TRUE, DT := DT);
 ```
 
 | Part | Value | Meaning |
@@ -1948,21 +1976,21 @@ suctPic : PID(AUTO := StationOnline, PV := PT101_Suction, SP := SuctionMinSP, KP
 | Off AUTO | Output tracks **100 %** | Out of the way until the station is online |
 
 PIC-101's output means "**the station may run at up to this much load**." PIC-102's output means "**the station
-should run at this much load**." The **low select** takes whichever is smaller:
+should run at this much load**." The **low select** (`LowSelect`) takes whichever is smaller:
 
-```
-StationLoad     := MIN(dischPic.CV, suctPic.CV);
-SuctionOverride := LT(suctPic.CV, dischPic.CV);
+```st
+Load := MIN(Discharge, Suction);
+Override := Suction < Discharge;
 ```
 
 #### What happens in normal operation and in override
 
 **Normal: suction well above 500 psig, for example 700.** PIC-101's error is large and positive, so its output
 wants to go to 100 %. It's held just above the active load by the reset limit (next section). PIC-102 is lower, so
-**PIC-102 controls** and `SuctionOverride` = false.
+**PIC-102 controls** and `load.SuctionOverride` = false.
 
 **Override: suction sags toward 500 psig.** PIC-101's output falls. Once it drops below PIC-102's output, the low
-select switches over, **PIC-101 controls** and `SuctionOverride` = true. The station now runs at whatever load
+select switches over, **PIC-101 controls** and `load.SuctionOverride` = true. The station now runs at whatever load
 holds suction at 500 psig. Discharge pressure falls short of 850, and that's accepted. The station delivers what
 it can without starving the upstream line.
 
@@ -1971,10 +1999,10 @@ again and control switches back, with no operator action needed.
 
 #### External reset limiting: why the switch is smooth
 
-Both PIDs use the same upper limit:
+Both PIDs use the same upper limit, which `LowSelect` sends back to them:
 
-```
-LoadLimitHi := MIN(100.0, ADD(StationLoad, OverrideMargin));   (* OverrideMargin = 10 % *)
+```st
+Limit := MIN(100.0, Load + SP.OverrideMargin);   (* OverrideMargin = 10 % *)
 ```
 
 Without it, the controller that isn't selected would keep integrating. PIC-101 in normal operation would wind up
@@ -2002,8 +2030,7 @@ There's no low-suction trip in this project. PIC-101 keeps suction from getting 
 #### Where to see it
 
 - **SUCT OVR lamp** (white, on the panel's station section, right of HI DISCH): lit while PIC-101 is in control.
-  It's driven by rung `l_suct_ovr` in `protection.ld` from the `SuctionOverride` tag, which you can also read on the
-  Nautilus dashboard. Operators need this indicator, because otherwise they wonder why the discharge pressure
+  `PanelDisplay` drives it from `load.SuctionOverride`. The operator screen says the same under **In control**. Operators need this indicator, because otherwise they wonder why the discharge pressure
   isn't reaching setpoint.
 - **Suction display** (PT-101): holds at about 500 psig during an override.
 - **Discharge display:** sits below setpoint while suction is limiting.
@@ -2028,16 +2055,17 @@ PIC-102.
 The exact point where the override takes over depends on demand. A higher demand pulls suction down sooner.
 
 One thing to notice in step 3: discharge pressure is below setpoint, yet the lag unit **may not start**. The
-lag-start rule needs StationLoad at 95 % or more. In an override, the load is being **held down** by PIC-101, so the
+lag-start rule needs station load at 95 % or more. In an override, the load is being **held down** by PIC-101, so the
 rule correctly doesn't add a second compressor. A second unit would only pull suction down further.
 
 ### Changing the setpoint
 
-- **Panel:** **SP +10** and **SP −10** move `DischargeSP` 10 psi per press, within **700–940 psig** (`panel.st`).
+- **Panel:** **SP +10** and **SP −10** move `DischargeSP` 10 psi per press, within **700–940 psig** (`SetpointStep`).
   The top limit is deliberately under the 950 psig PSH-102 trip, so an operator can't put the setpoint where it
   would shut the station down. The panel shows it as `D_Setpoint`.
-- **Gas control:** the same `DischargeSP` tag, written from the Nautilus dashboard. On a real pipeline it would
-  come from SCADA.
+- **Operator screen:** type a value under **Load control**, in the same range.
+- **Gas control:** the same `DischargeSP` setpoint, written through the HTTP API. On a real pipeline it would come from
+  SCADA. The API doesn't apply the 700–940 range, so keep to it yourself.
 
 The acceptance test `the setpoint buttons step 10 psi and stop below the PSH setting` checks the 10 psi steps and
 the 940 psig cap.
@@ -2061,7 +2089,7 @@ through the layers to the PSH trip.
 
 ### It also decides when the lag starts
 
-The lag-start rule in Part 3 uses PIC-102 directly: **StationLoad ≥ 95 %** (PIC-102 has used nearly all its
+The lag-start rule in Part 3 uses PIC-102 directly: **station load ≥ 95 %** (PIC-102 has used nearly all its
 output) **and discharge still 15 psi below setpoint** (it still isn't keeping up). Together those mean one unit
 can't hold the setpoint, so the second one starts.
 
@@ -2087,15 +2115,16 @@ Station part:
 | `ambientF` | `92` |
 | `demandMode` | `swing` (or `fixed` at a value you like) |
 
-Nautilus tags (or restart `naut run`):
+Setpoints (or restart `cuttle run`):
 
-| Tag | Value |
+| Setpoint | Value |
 |---|---|
 | `U1_ASC_Auto` / `U2_ASC_Auto` | `true` |
 | `CapRecycleBand` | `20` |
 | `ASC_RecoveryMargin` | `0` |
 | `OverspeedSP` | `105` |
 | `DischargeHiSP` | `950` |
+| `DischargeSP` | `850` |
 
 Then release any ESD button and put GAS and FIRE on NORMAL. Press **RESET**, then **STN START** if the station
 is DOWN.

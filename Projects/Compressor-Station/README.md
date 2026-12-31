@@ -184,8 +184,10 @@ tools/
   same order, except that the original's stack light showed another state for a moment as the ESD hit. Times differ
   by up to 1.3 s over the run, and analog values by what that shift explains.
 - `tools/build_project.py` still writes the same scene, Modbus manifest, I/O tags and CSV as the original.
-- Not repeated on the bench since the migration: automatic lag start and stop, the anti-surge valve holding the 10%
-  line for long, unit faults, and a restart after a trip. The acceptance tests cover the logic of these.
+- **On the bench since the migration**, with `tools/oip_server.js`: the surge recipes and every unit first-out code in
+  [Surge_and_First_Out_Guide.md](Surge_and_First_Out_Guide.md), each with a RESET, and the restart after it.
+- Not repeated on the bench since the migration: the automatic lag start on high load and the lag stop on low load. The
+  acceptance tests don't cover these two either.
 - **Not verified in the OIP desktop app itself.** The 3D layout, the panel's look and reach, and the OIP
   app's own Modbus server are untested. Open it once, check the scene renders and that PLC1 shows connected,
   and adjust positions in `tools/build_project.py` / `build_station_part.py` if anything overlaps.
