@@ -1,0 +1,29 @@
+Address,Modbus,Direction,Part,Parameter
+%IX0.0,discrete 0,PLC reads,S0 Emergency stop,tag
+%IX0.1,discrete 1,PLC reads,S1 Control on,tag
+%IX0.2,discrete 2,PLC reads,S2 Control off (NC),tag
+%IX0.3,discrete 3,PLC reads,S3 Start,tag
+%IX0.4,discrete 4,PLC reads,S4 Pause,tag
+%IX0.5,discrete 5,PLC reads,S5 Clear e-stop,tag
+%IX1.0,discrete 8,PLC reads,Lumber sorter,b4Tag
+%IX1.1,discrete 9,PLC reads,Lumber sorter,b5Tag
+%IX1.2,discrete 10,PLC reads,Lumber sorter,b6Tag
+%IX1.3,discrete 11,PLC reads,Lumber sorter,b7Tag
+%IX1.4,discrete 12,PLC reads,Lumber sorter,b8Tag
+%IX1.5,discrete 13,PLC reads,Lumber sorter,b9Tag
+%IX1.6,discrete 14,PLC reads,Lumber sorter,b10Tag
+%IX1.7,discrete 15,PLC reads,Lumber sorter,b11Tag
+%IX3.0,discrete 24,PLC reads,Lumber sorter,b0Tag
+%IX3.1,discrete 25,PLC reads,Lumber sorter,b1Tag
+%IX3.2,discrete 26,PLC reads,Lumber sorter,b2Tag
+%IX3.3,discrete 27,PLC reads,Lumber sorter,b3Tag
+%QX0.0,coil 0,PLC writes,P0 Control on lamp,tag
+%QX0.1,coil 1,PLC writes,P1 Running lamp,tag
+%QX0.2,coil 2,PLC writes,Lumber sorter,eStopTag
+%QX0.2,coil 2,PLC writes,P2 E-stop lamp,tag
+%QX0.3,coil 3,PLC writes,Lumber sorter,m0Tag
+%QX0.4,coil 4,PLC writes,Lumber sorter,m1Tag
+%QX0.5,coil 5,PLC writes,Lumber sorter,m2Tag
+%QX0.6,coil 6,PLC writes,Lumber sorter,m3Tag
+%QX0.7,coil 7,PLC writes,Lumber sorter,m4Tag
+%QX1.0,coil 8,PLC writes,Lumber sorter,m5Tag

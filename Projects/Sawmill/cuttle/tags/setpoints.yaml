@@ -1,0 +1,2 @@
+# What an operator may change.
+  - { name: CrossMaxPiecesSP, role: setpoint, type: INT, init: 5, desc: "The cross transport stops feeding at this many boards" }

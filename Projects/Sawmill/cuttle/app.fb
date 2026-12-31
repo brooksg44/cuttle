@@ -1,0 +1,84 @@
+(* Sawmill lumber sorter. Nothing here runs on a cycle: a block runs when a switch, a sensor or another block has news. *)
+APPLICATION Sawmill
+FBS
+  switches : READ_Switches;
+  sensors : READ_Sensors;
+  maxBoards : READ_INT(POINT := 'CrossMaxPiecesSP');
+
+  buttons : Buttons;
+  power : ControlPower;
+  run : RunControl;
+
+  boards : BoardSensors;
+  queue : LengthQueue;
+  sorter : Sorter;
+  cross : CrossTransport;
+
+  lampsOut : WRITE_ControlLamps;
+  runLamp : WRITE_BOOL(POINT := 'P1_MachineIsRunningPL');
+  motorsOut : WRITE_SortMotors;
+  crossOut : WRITE_BOOL(POINT := 'M0_TransportCross');
+END_FBS
+EVENT_CONNECTIONS
+  // the panel
+  switches.IND TO buttons.IND;
+  buttons.ESTOP TO power.ESTOP;
+  buttons.TURN_ON TO power.TURN_ON;
+  buttons.TURN_OFF TO power.TURN_OFF;
+  buttons.CLEAR TO power.CLEAR;
+  buttons.START TO run.START;
+  buttons.PAUSE TO run.PAUSE;
+  power.CHG TO lampsOut.REQ;
+  power.CHG TO run.CONTROL;
+  power.CHG TO queue.CONTROL;
+  power.CHG TO sorter.CONTROL;
+  power.CHG TO cross.CONTROL;
+  run.CHG TO runLamp.REQ;
+  run.CHG TO cross.RUN;
+
+  // a board measured, at the entry, at its lane, stored
+  sensors.IND TO boards.IND;
+  boards.MEASURED TO queue.MEASURED;
+  boards.MEASURED TO cross.MEASURED;
+  boards.ARRIVED TO cross.ARRIVED;     // before the sorter starts the main transport
+  boards.ARRIVED TO sorter.ARRIVED;
+  boards.LANE TO sorter.LANE;
+  boards.STORED TO sorter.STORED;
+  sorter.ASK TO queue.ASK;
+  queue.CHG TO sorter.NEXT;
+  sorter.CHG TO motorsOut.REQ;
+  sorter.CHG TO cross.SORTING;
+
+  maxBoards.IND TO cross.LIMIT;
+  cross.CHG TO crossOut.REQ;
+END_CONNECTIONS
+DATA_CONNECTIONS
+  switches.OUT TO buttons.Panel;
+  buttons.ChainOK TO power.ChainOK;
+  power.Lamps TO lampsOut.IN;
+  power.ControlOn TO run.ControlOn;
+  power.ControlOn TO queue.ControlOn;
+  power.ControlOn TO cross.ControlOn;
+  power.EStopped TO queue.EStopped;
+  power.EStopped TO sorter.EStopped;
+  power.EStopped TO cross.EStopped;
+  run.Running TO runLamp.IN;
+  run.Running TO cross.Running;
+
+  sensors.OUT TO boards.Line;
+  boards.Length TO queue.Length;
+  boards.At10 TO sorter.At10;
+  boards.At12 TO sorter.At12;
+  boards.At16 TO sorter.At16;
+  boards.In8 TO sorter.In8;
+  boards.In10 TO sorter.In10;
+  boards.In12 TO sorter.In12;
+  boards.In16 TO sorter.In16;
+  queue.NextLength TO sorter.NextLength;
+  sorter.Motors TO motorsOut.IN;
+  sorter.MainRunning TO cross.MainRunning;
+
+  maxBoards.OUT TO cross.MaxBoards;
+  cross.Feed TO crossOut.IN;
+END_CONNECTIONS
+END_APPLICATION

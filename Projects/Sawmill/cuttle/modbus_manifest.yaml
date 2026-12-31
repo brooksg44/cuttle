@@ -1,0 +1,34 @@
+# Open Industry Project (OIP) Modbus map for the sawmill lumber sorter scene (../oip, oip_io_map.csv).
+# OIP is the Modbus TCP server (desktop app, Simulation > PLC Controllers, PLC1, port 5020, unit 1).
+# %IXb.n = discrete input b*8+n, %QXb.n = coil b*8+n. The PLC-Lab addresses are kept.
+# Set host to the computer running OIP (127.0.0.1 when both run on one machine).
+sources:
+  - { id: oip, host: 127.0.0.1, port: 5020, unitid: 1, timeout: 200ms, retrymin: 100ms, retrymax: 1s }
+tags:
+  - { name: S0_EStop, source: oip, table: discrete, address: 0, format: bool }                      # %IX0.0
+  - { name: S1_ControlOn, source: oip, table: discrete, address: 1, format: bool }                  # %IX0.1
+  - { name: S2_ControlOff, source: oip, table: discrete, address: 2, format: bool }                 # %IX0.2
+  - { name: S3_Start, source: oip, table: discrete, address: 3, format: bool }                      # %IX0.3
+  - { name: S4_Pause, source: oip, table: discrete, address: 4, format: bool }                      # %IX0.4
+  - { name: S5_ClearEStop, source: oip, table: discrete, address: 5, format: bool }                 # %IX0.5
+  - { name: B4_ItemOnEntry8ft, source: oip, table: discrete, address: 8, format: bool }             # %IX1.0
+  - { name: B5_ItemOnEntry10ft, source: oip, table: discrete, address: 9, format: bool }            # %IX1.1
+  - { name: B6_ItemOnEntry12ft, source: oip, table: discrete, address: 10, format: bool }           # %IX1.2
+  - { name: B7_ItemOnEntry16ft, source: oip, table: discrete, address: 11, format: bool }           # %IX1.3
+  - { name: B8_ItemInStorage8ft, source: oip, table: discrete, address: 12, format: bool }          # %IX1.4
+  - { name: B9_ItemInStorage10ft, source: oip, table: discrete, address: 13, format: bool }         # %IX1.5
+  - { name: B10_ItemInStorage12ft, source: oip, table: discrete, address: 14, format: bool }        # %IX1.6
+  - { name: B11_ItemInStorage16ft, source: oip, table: discrete, address: 15, format: bool }        # %IX1.7
+  - { name: B0_New8ft, source: oip, table: discrete, address: 24, format: bool }                    # %IX3.0
+  - { name: B1_New10ft, source: oip, table: discrete, address: 25, format: bool }                   # %IX3.1
+  - { name: B2_New12ft, source: oip, table: discrete, address: 26, format: bool }                   # %IX3.2
+  - { name: B3_New16ft, source: oip, table: discrete, address: 27, format: bool }                   # %IX3.3
+  - { name: P0_ControlPL, source: oip, table: coil, address: 0, format: bool, writable: true, writeonly: true, rewrite: 100ms }  # %QX0.0
+  - { name: P1_MachineIsRunningPL, source: oip, table: coil, address: 1, format: bool, writable: true, writeonly: true, rewrite: 100ms }  # %QX0.1
+  - { name: P2_EStopPL, source: oip, table: coil, address: 2, format: bool, writable: true, writeonly: true, rewrite: 100ms } # %QX0.2
+  - { name: M0_TransportCross, source: oip, table: coil, address: 3, format: bool, writable: true, writeonly: true, rewrite: 100ms }  # %QX0.3
+  - { name: M1_MainTR, source: oip, table: coil, address: 4, format: bool, writable: true, writeonly: true, rewrite: 100ms }  # %QX0.4
+  - { name: M2_TR_8ft, source: oip, table: coil, address: 5, format: bool, writable: true, writeonly: true, rewrite: 100ms }  # %QX0.5
+  - { name: M3_TR_10ft, source: oip, table: coil, address: 6, format: bool, writable: true, writeonly: true, rewrite: 100ms } # %QX0.6
+  - { name: M4_TR_12ft, source: oip, table: coil, address: 7, format: bool, writable: true, writeonly: true, rewrite: 100ms } # %QX0.7
+  - { name: M5_TR_16ft, source: oip, table: coil, address: 8, format: bool, writable: true, writeonly: true, rewrite: 100ms } # %QX1.0

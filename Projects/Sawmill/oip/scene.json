@@ -1,0 +1,263 @@
+{
+  "version": 4,
+  "units": "metric",
+  "plcs": [
+    {
+      "name": "PLC1",
+      "runsOn": "plc",
+      "protocol": "serve",
+      "connect": true
+    }
+  ],
+  "parts": [
+    {
+      "id": "sorter",
+      "name": "Lumber sorter",
+      "type": "part",
+      "packageId": "user.lumber-sorter",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotationY": 0,
+      "params": {
+        "m0Tag": "%QX0.3",
+        "m1Tag": "%QX0.4",
+        "m2Tag": "%QX0.5",
+        "m3Tag": "%QX0.6",
+        "m4Tag": "%QX0.7",
+        "m5Tag": "%QX1.0",
+        "eStopTag": "%QX0.2",
+        "b0Tag": "%IX3.0",
+        "b1Tag": "%IX3.1",
+        "b2Tag": "%IX3.2",
+        "b3Tag": "%IX3.3",
+        "b4Tag": "%IX1.0",
+        "b5Tag": "%IX1.1",
+        "b6Tag": "%IX1.2",
+        "b7Tag": "%IX1.3",
+        "b8Tag": "%IX1.4",
+        "b9Tag": "%IX1.5",
+        "b10Tag": "%IX1.6",
+        "b11Tag": "%IX1.7"
+      }
+    },
+    {
+      "id": "panel",
+      "name": "Control panel",
+      "type": "part",
+      "packageId": "oip.shape",
+      "position": [
+        2.6,
+        0,
+        4.2
+      ],
+      "rotationY": 0,
+      "params": {
+        "shape": "box",
+        "length": 1.5,
+        "width": 0.12,
+        "height": 1.65,
+        "sides": 20,
+        "color": "#5b6770",
+        "solid": true
+      }
+    },
+    {
+      "id": "p2",
+      "name": "P2 E-stop lamp",
+      "type": "part",
+      "packageId": "user.pilot-light",
+      "position": [
+        2.12,
+        1.45,
+        4.26
+      ],
+      "rotationY": 0,
+      "params": {
+        "text": "E-STOP",
+        "color": "red",
+        "tag": "%QX0.2"
+      }
+    },
+    {
+      "id": "p0",
+      "name": "P0 Control on lamp",
+      "type": "part",
+      "packageId": "user.pilot-light",
+      "position": [
+        2.6,
+        1.45,
+        4.26
+      ],
+      "rotationY": 0,
+      "params": {
+        "text": "CONTROL",
+        "color": "white",
+        "tag": "%QX0.0"
+      }
+    },
+    {
+      "id": "p1",
+      "name": "P1 Running lamp",
+      "type": "part",
+      "packageId": "user.pilot-light",
+      "position": [
+        3.08,
+        1.45,
+        4.26
+      ],
+      "rotationY": 0,
+      "params": {
+        "text": "RUNNING",
+        "color": "green",
+        "tag": "%QX0.1"
+      }
+    },
+    {
+      "id": "s5",
+      "name": "S5 Clear e-stop",
+      "type": "part",
+      "packageId": "oip.push-button",
+      "position": [
+        2.12,
+        1.22,
+        4.29
+      ],
+      "rotationY": 0,
+      "params": {
+        "emergencyStop": false,
+        "text": "CLEAR E-STOP",
+        "buttonColor": "#1f5fbf",
+        "momentary": true,
+        "startPressed": false,
+        "startStruck": false,
+        "normallyClosed": false,
+        "lampSource": "press",
+        "tag": "%IX0.5",
+        "lampTag": ""
+      }
+    },
+    {
+      "id": "s0",
+      "name": "S0 Emergency stop",
+      "type": "part",
+      "packageId": "oip.push-button",
+      "position": [
+        2.12,
+        0.98,
+        4.29
+      ],
+      "rotationY": 0,
+      "params": {
+        "emergencyStop": true,
+        "text": "E-STOP",
+        "buttonColor": "#c62828",
+        "momentary": true,
+        "startPressed": false,
+        "startStruck": false,
+        "normallyClosed": false,
+        "lampSource": "press",
+        "tag": "%IX0.0",
+        "lampTag": ""
+      }
+    },
+    {
+      "id": "s1",
+      "name": "S1 Control on",
+      "type": "part",
+      "packageId": "oip.push-button",
+      "position": [
+        2.6,
+        1.22,
+        4.29
+      ],
+      "rotationY": 0,
+      "params": {
+        "emergencyStop": false,
+        "text": "CONTROL ON",
+        "buttonColor": "#1f9d3a",
+        "momentary": true,
+        "startPressed": false,
+        "startStruck": false,
+        "normallyClosed": false,
+        "lampSource": "press",
+        "tag": "%IX0.1",
+        "lampTag": ""
+      }
+    },
+    {
+      "id": "s2",
+      "name": "S2 Control off (NC)",
+      "type": "part",
+      "packageId": "oip.push-button",
+      "position": [
+        2.6,
+        0.98,
+        4.29
+      ],
+      "rotationY": 0,
+      "params": {
+        "emergencyStop": false,
+        "text": "CONTROL OFF",
+        "buttonColor": "#c62828",
+        "momentary": true,
+        "startPressed": false,
+        "startStruck": false,
+        "normallyClosed": true,
+        "lampSource": "press",
+        "tag": "%IX0.2",
+        "lampTag": ""
+      }
+    },
+    {
+      "id": "s3",
+      "name": "S3 Start",
+      "type": "part",
+      "packageId": "oip.push-button",
+      "position": [
+        3.08,
+        1.22,
+        4.29
+      ],
+      "rotationY": 0,
+      "params": {
+        "emergencyStop": false,
+        "text": "START",
+        "buttonColor": "#1f9d3a",
+        "momentary": true,
+        "startPressed": false,
+        "startStruck": false,
+        "normallyClosed": false,
+        "lampSource": "press",
+        "tag": "%IX0.3",
+        "lampTag": ""
+      }
+    },
+    {
+      "id": "s4",
+      "name": "S4 Pause",
+      "type": "part",
+      "packageId": "oip.push-button",
+      "position": [
+        3.08,
+        0.98,
+        4.29
+      ],
+      "rotationY": 0,
+      "params": {
+        "emergencyStop": false,
+        "text": "PAUSE",
+        "buttonColor": "#e0a000",
+        "momentary": true,
+        "startPressed": false,
+        "startStruck": false,
+        "normallyClosed": false,
+        "lampSource": "press",
+        "tag": "%IX0.4",
+        "lampTag": ""
+      }
+    }
+  ]
+}

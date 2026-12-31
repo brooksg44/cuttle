@@ -1,0 +1,65 @@
+# What only shows when blocks run on events.
+tests:
+  - name: nothing runs while nothing changes
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true }
+        advance: 100ms
+      - advance: 1h
+        events: { buttons.IND: 0, boards.IND: 0, sorter.CHG: 0, cross.CHG: 0 }
+
+  - name: until the first real input the e-stop is latched, and releasing it is not enough
+    steps:
+      - advance: 1s
+        expect: { P2_EStopPL: true }
+        states: { power: ESTOPPED, sorter: LOCKED }
+      - given: { S0_EStop: true, S2_ControlOff: true }
+        advance: 1s
+        expect: { P2_EStopPL: true }
+
+  - name: a board measured in the same poll as one reaches the entry has moved the queue before the sorter asks
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }
+        advance: 20ms
+      - given: { S5_ClearEStop: false, S1_ControlOn: true }
+        advance: 20ms
+      # 16, 8, 8, 8, 8: the 16 ft board is the oldest only once the fifth is in
+      - given: { B3_New16ft: true }
+        advance: 20ms
+      - given: { B3_New16ft: false, B0_New8ft: true }
+        advance: 20ms
+      - given: { B0_New8ft: false }
+        advance: 20ms
+      - given: { B0_New8ft: true }
+        advance: 20ms
+      - given: { B0_New8ft: false }
+        advance: 20ms
+      - given: { B0_New8ft: true }
+        advance: 20ms
+      - given: { B0_New8ft: false }
+        advance: 20ms
+        expect: { queue.NextLength: 0, cross.Count: 4 }
+      - given: { B0_New8ft: true, B4_ItemOnEntry8ft: true }
+        expect: { queue.NextLength: 16, cross.Count: 4, M1_MainTR: true, M2_TR_8ft: false }
+        states: { sorter: MAIN_TO_16 }
+
+  - name: control on and off pressed together leave control off
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }
+        advance: 20ms
+      - given: { S1_ControlOn: true, S2_ControlOff: false }
+        advance: 20ms
+        expect: { P0_ControlPL: false }
+
+  - name: raising the limit restarts the feed at once
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true, CrossMaxPiecesSP: 1 }
+        advance: 20ms
+      - given: { S1_ControlOn: true }
+        advance: 20ms
+      - given: { S3_Start: true }
+        advance: 20ms
+        expect: { M0_TransportCross: true }
+      - given: { B2_New12ft: true }
+        expect: { M0_TransportCross: false, cross.Count: 1 }
+      - given: { CrossMaxPiecesSP: 2 }
+        expect: { M0_TransportCross: true }

@@ -1,0 +1,200 @@
+(* Turns the line's sensors into events. Several at once go out in this order: a board stored, a board at a lane, a
+   board measured, a board at the entry. Measured comes before the entry, so the queue has moved when the sorter asks
+   it. *)
+FUNCTION_BLOCK BoardSensors
+EVENT_INPUT IND WITH Line; END_EVENT
+EVENT_OUTPUT
+  STORED WITH In8, In10, In12, In16;
+  LANE WITH At10, At12, At16;
+  MEASURED WITH Length;
+  ARRIVED;
+END_EVENT
+VAR_INPUT Line : Sensors; END_VAR
+VAR_OUTPUT
+  Length : INT;                        // of the board just measured, ft
+  In8, In10, In12, In16 : BOOL;        // the storages a board has just reached
+  At10, At12, At16 : BOOL;             // the lane entries a board has just reached
+END_VAR
+VAR
+  e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11 : R_TRIG;
+  isStored, isLane, isMeasured, isArrived : BOOL;
+END_VAR
+EC_STATES
+  IDLE;
+  EDGES : Edges;
+  NEXT;
+  DO_STORED : TookStored -> STORED;
+  DO_LANE : TookLane -> LANE;
+  DO_MEASURED : TookMeasured -> MEASURED;
+  DO_ARRIVED : TookArrived -> ARRIVED;
+END_STATES
+EC_TRANSITIONS
+  IDLE TO EDGES := IND;
+  EDGES TO NEXT := 1;
+  NEXT TO DO_STORED := [isStored];
+  NEXT TO DO_LANE := [isLane];
+  NEXT TO DO_MEASURED := [isMeasured];
+  NEXT TO DO_ARRIVED := [isArrived];
+  NEXT TO IDLE := 1;
+  DO_STORED TO NEXT := 1;
+  DO_LANE TO NEXT := 1;
+  DO_MEASURED TO NEXT := 1;
+  DO_ARRIVED TO NEXT := 1;
+END_TRANSITIONS
+ALGORITHM Edges IN ST:
+  e0(CLK := Line.B0_New8ft); e1(CLK := Line.B1_New10ft); e2(CLK := Line.B2_New12ft); e3(CLK := Line.B3_New16ft);
+  isMeasured := e0.Q OR e1.Q OR e2.Q OR e3.Q;
+  IF e0.Q THEN Length := 8;            // the shortest wins, as in the original
+  ELSIF e1.Q THEN Length := 10;
+  ELSIF e2.Q THEN Length := 12;
+  ELSIF e3.Q THEN Length := 16; END_IF;
+  e4(CLK := Line.B4_ItemOnEntry8ft);
+  isArrived := e4.Q;
+  e5(CLK := Line.B5_ItemOnEntry10ft); e6(CLK := Line.B6_ItemOnEntry12ft); e7(CLK := Line.B7_ItemOnEntry16ft);
+  At10 := e5.Q; At12 := e6.Q; At16 := e7.Q;
+  isLane := At10 OR At12 OR At16;
+  e8(CLK := Line.B8_ItemInStorage8ft); e9(CLK := Line.B9_ItemInStorage10ft);
+  e10(CLK := Line.B10_ItemInStorage12ft); e11(CLK := Line.B11_ItemInStorage16ft);
+  In8 := e8.Q; In10 := e9.Q; In12 := e10.Q; In16 := e11.Q;
+  isStored := In8 OR In10 OR In12 OR In16;
+END_ALGORITHM
+ALGORITHM TookStored IN ST: isStored := FALSE; END_ALGORITHM
+ALGORITHM TookLane IN ST: isLane := FALSE; END_ALGORITHM
+ALGORITHM TookMeasured IN ST: isMeasured := FALSE; END_ALGORITHM
+ALGORITHM TookArrived IN ST: isArrived := FALSE; END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* The lengths of the last five boards measured, newest first. The scanner stands five boards before the sorter entry,
+   so the oldest is the board to sort next. An e-stop empties it: the boards on the line are scrapped. *)
+FUNCTION_BLOCK LengthQueue
+EVENT_INPUT MEASURED WITH Length; ASK; CONTROL WITH ControlOn, EStopped; END_EVENT
+EVENT_OUTPUT CHG WITH NextLength, Lengths; END_EVENT
+VAR_INPUT Length : INT; ControlOn, EStopped : BOOL; END_VAR
+VAR_OUTPUT
+  NextLength : INT;                    // ft; 0 = the queue doesn't reach that far back yet
+  Lengths : ARRAY[0..4] OF INT;        // ft; 0 = no board; [4] is the oldest
+END_VAR
+VAR i : INT; END_VAR
+EC_STATES
+  READY;
+  PUSHED : Push -> CHG;
+  EMPTIED : Empty -> CHG;
+  ANSWERED : -> CHG;
+END_STATES
+EC_TRANSITIONS
+  READY TO PUSHED := MEASURED [ControlOn];
+  READY TO ANSWERED := ASK;
+  READY TO EMPTIED := CONTROL [EStopped];
+  PUSHED TO READY := 1;
+  EMPTIED TO READY := 1;
+  ANSWERED TO READY := 1;
+END_TRANSITIONS
+ALGORITHM Push IN ST:
+  FOR i := 4 TO 1 BY -1 DO Lengths[i] := Lengths[i - 1]; END_FOR;
+  Lengths[0] := Length;
+  NextLength := Lengths[4];
+END_ALGORITHM
+ALGORITHM Empty IN ST:
+  FOR i := 0 TO 4 DO Lengths[i] := 0; END_FOR;
+  NextLength := 0;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* The sorting chart, one board at a time. An 8 ft board leaves by lane M2 at the entry. A longer one rides the main
+   transport M1 to its own lane, and then both run until it is stored. *)
+FUNCTION_BLOCK Sorter
+EVENT_INPUT
+  ARRIVED;
+  NEXT WITH NextLength;
+  LANE WITH At10, At12, At16;
+  STORED WITH In8, In10, In12, In16;
+  CONTROL WITH EStopped;
+END_EVENT
+EVENT_OUTPUT ASK; CHG WITH Motors, MainRunning; END_EVENT
+VAR_INPUT NextLength : INT; At10, At12, At16, In8, In10, In12, In16, EStopped : BOOL; END_VAR
+VAR_OUTPUT Motors : SortMotors; MainRunning : BOOL; END_VAR
+EC_STATES
+  WAITING : AllOff -> CHG;
+  DECIDE : -> ASK;                       // which length is it? waits here until the queue knows
+  LANE_8 : Lane8 -> CHG;
+  MAIN_TO_10 : MainOnly -> CHG;
+  MAIN_TO_12 : MainOnly -> CHG;
+  MAIN_TO_16 : MainOnly -> CHG;
+  LANE_10 : Lane10 -> CHG;
+  LANE_12 : Lane12 -> CHG;
+  LANE_16 : Lane16 -> CHG;
+  LOCKED : AllOff -> CHG;              // e-stop
+END_STATES
+EC_TRANSITIONS
+  WAITING TO DECIDE := ARRIVED;
+  DECIDE TO LANE_8 := NEXT [NextLength = 8];
+  DECIDE TO MAIN_TO_10 := NEXT [NextLength = 10];
+  DECIDE TO MAIN_TO_12 := NEXT [NextLength = 12];
+  DECIDE TO MAIN_TO_16 := NEXT [NextLength = 16];
+  LANE_8 TO WAITING := STORED [In8];
+  MAIN_TO_10 TO LANE_10 := LANE [At10];
+  MAIN_TO_12 TO LANE_12 := LANE [At12];
+  MAIN_TO_16 TO LANE_16 := LANE [At16];
+  LANE_10 TO WAITING := STORED [In10];
+  LANE_12 TO WAITING := STORED [In12];
+  LANE_16 TO WAITING := STORED [In16];
+  WAITING TO LOCKED := CONTROL [EStopped];
+  DECIDE TO LOCKED := CONTROL [EStopped];
+  LANE_8 TO LOCKED := CONTROL [EStopped];
+  MAIN_TO_10 TO LOCKED := CONTROL [EStopped];
+  MAIN_TO_12 TO LOCKED := CONTROL [EStopped];
+  MAIN_TO_16 TO LOCKED := CONTROL [EStopped];
+  LANE_10 TO LOCKED := CONTROL [EStopped];
+  LANE_12 TO LOCKED := CONTROL [EStopped];
+  LANE_16 TO LOCKED := CONTROL [EStopped];
+  LOCKED TO WAITING := CONTROL [NOT EStopped];
+END_TRANSITIONS
+ALGORITHM AllOff IN ST:
+  Motors.M1_MainTR := FALSE; Motors.M2_TR_8ft := FALSE; Motors.M3_TR_10ft := FALSE;
+  Motors.M4_TR_12ft := FALSE; Motors.M5_TR_16ft := FALSE;
+  MainRunning := FALSE;
+END_ALGORITHM
+ALGORITHM MainOnly IN ST: Motors.M1_MainTR := TRUE; MainRunning := TRUE; END_ALGORITHM
+ALGORITHM Lane8 IN ST: Motors.M2_TR_8ft := TRUE; END_ALGORITHM
+ALGORITHM Lane10 IN ST: Motors.M3_TR_10ft := TRUE; END_ALGORITHM
+ALGORITHM Lane12 IN ST: Motors.M4_TR_12ft := TRUE; END_ALGORITHM
+ALGORITHM Lane16 IN ST: Motors.M5_TR_16ft := TRUE; END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* Counts the boards between the scanner and the sorter entry, and feeds new ones while there is room. *)
+FUNCTION_BLOCK CrossTransport
+EVENT_INPUT
+  MEASURED;
+  ARRIVED;
+  SORTING WITH MainRunning;
+  CONTROL WITH ControlOn, EStopped;
+  RUN WITH Running;
+  LIMIT WITH MaxBoards;
+END_EVENT
+EVENT_OUTPUT CHG WITH Feed, Count; END_EVENT
+VAR_INPUT MainRunning, ControlOn, EStopped, Running : BOOL; MaxBoards : INT; END_VAR
+VAR_OUTPUT Feed : BOOL; Count : INT; END_VAR
+EC_STATES
+  READY;
+  ADD : CountUp, Decide -> CHG;
+  TAKE : CountDown, Decide -> CHG;
+  EMPTY : CountZero, Decide -> CHG;
+  UPDATE : Decide -> CHG;
+END_STATES
+EC_TRANSITIONS
+  READY TO ADD := MEASURED [NOT EStopped];
+  READY TO TAKE := ARRIVED [NOT EStopped AND NOT MainRunning];
+  READY TO EMPTY := CONTROL [EStopped];
+  READY TO UPDATE := CONTROL;
+  READY TO UPDATE := RUN;
+  READY TO UPDATE := LIMIT;
+  ADD TO READY := 1;
+  TAKE TO READY := 1;
+  EMPTY TO READY := 1;
+  UPDATE TO READY := 1;
+END_TRANSITIONS
+ALGORITHM CountUp IN ST: Count := Count + 1; END_ALGORITHM
+ALGORITHM CountDown IN ST: Count := Count - 1; END_ALGORITHM
+ALGORITHM CountZero IN ST: Count := 0; END_ALGORITHM
+ALGORITHM Decide IN ST: Feed := Running AND ControlOn AND (Count < MaxBoards); END_ALGORITHM
+END_FUNCTION_BLOCK
