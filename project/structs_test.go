@@ -148,7 +148,7 @@ func TestStructDiagnostics(t *testing.T) {
 
 // TestProjects runs the migrated projects' own suites.
 func TestProjects(t *testing.T) {
-	for _, dir := range []string{"Compressor-Station", "PaperMachine"} {
+	for _, dir := range []string{"Compressor-Station", "PaperMachine", "Sawmill"} {
 		t.Run(dir, func(t *testing.T) {
 			t.Parallel()
 			p, err := project.Load(os.DirFS("../Projects/" + dir + "/cuttle"))

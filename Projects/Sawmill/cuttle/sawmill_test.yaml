@@ -1,0 +1,676 @@
+# Acceptance tests for the sawmill lumber sorter, in virtual time: cuttle test .
+# Converted from the nautilus project's 16 tests. Each step lists only the inputs that change. S0_EStop and S2_ControlOff
+# are normally closed (true = healthy / not pressed). One 20 ms scan became 20 ms of time.
+# S0 reads open until the first input arrives, so the e-stop is latched at the start, and most tests clear it first.
+
+tests:
+  - name: e-stop latches until it is released and cleared
+    steps:
+      - given: { S2_ControlOff: true }  # e-stop pressed
+        advance: 20ms
+        expect: { P2_EStopPL: true, P0_ControlPL: false }
+      - given: { S0_EStop: true }  # nothing pressed
+        advance: 60ms
+        expect: { P2_EStopPL: true }
+      - given: { S0_EStop: false, S5_ClearEStop: true }  # clear while still pressed
+        advance: 40ms
+        expect: { P2_EStopPL: true }
+      - given: { S0_EStop: true, S5_ClearEStop: false }  # nothing pressed
+        advance: 20ms
+        expect: { P2_EStopPL: true }
+      - given: { S5_ClearEStop: true }  # clear
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }  # nothing pressed
+        advance: 20ms
+        expect: { P2_EStopPL: false, P0_ControlPL: false }
+
+  - name: control on seals in and control off drops it
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S2_ControlOff: true }  # nothing pressed
+        advance: 20ms
+        expect: { P0_ControlPL: false }
+      - given: { S1_ControlOn: true }  # on
+        advance: 20ms
+        expect: { P0_ControlPL: true, power.ControlOn: true }
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 100ms
+        expect: { P0_ControlPL: true }
+      - given: { S2_ControlOff: false }  # off pressed (NC opens)
+        advance: 20ms
+        expect: { P0_ControlPL: false }
+      - given: { S2_ControlOff: true }  # nothing pressed
+        advance: 60ms
+        expect: { P0_ControlPL: false }
+
+  - name: control on is refused while e-stopped
+    steps:
+      - given: { S2_ControlOff: true }  # e-stop pressed
+        advance: 20ms
+        expect: { P2_EStopPL: true }
+      - given: { S0_EStop: true }  # nothing pressed
+        advance: 20ms
+      - given: { S1_ControlOn: true }  # on while latched
+        advance: 40ms
+        expect: { P0_ControlPL: false }
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S5_ClearEStop: true }  # clear
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }  # nothing pressed
+        advance: 20ms
+      - given: { S1_ControlOn: true }  # on
+        advance: 20ms
+        expect: { P0_ControlPL: true }
+
+  - name: start needs control on, pause stops, start resumes
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S2_ControlOff: true, S3_Start: true }  # start with control off
+        advance: 40ms
+        expect: { run.Running: false }
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+      - given: { S1_ControlOn: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+        expect: { P0_ControlPL: true }
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+        expect: { run.Running: true, P1_MachineIsRunningPL: true, M0_TransportCross: true }
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 100ms
+        expect: { run.Running: true, M0_TransportCross: true }
+      - given: { S4_Pause: true }  # pause
+        advance: 20ms
+        expect: { run.Running: false, P1_MachineIsRunningPL: false, M0_TransportCross: false }
+      - given: { S4_Pause: false }  # nothing pressed
+        advance: 60ms
+        expect: { run.Running: false }
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+        expect: { run.Running: true, M0_TransportCross: true }
+
+  - name: control off stops the machine and it needs a new start
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S1_ControlOn: true, S2_ControlOff: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+      - given: { S2_ControlOff: false }  # off
+        advance: 40ms
+        expect: { run.Running: false, M0_TransportCross: false }
+      - given: { S2_ControlOff: true }  # nothing pressed
+        advance: 20ms
+      - given: { S1_ControlOn: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+        expect: { P0_ControlPL: true, run.Running: false }
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+
+  - name: e-stop drops control and run, and start alone does not recover
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S1_ControlOn: true, S2_ControlOff: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+      - given: { S0_EStop: false }  # e-stop
+        advance: 20ms
+        expect: { P2_EStopPL: true, power.ControlOn: false, run.Running: false, M0_TransportCross: false }
+      - given: { S0_EStop: true }  # nothing pressed
+        advance: 20ms
+      - given: { S5_ClearEStop: true }  # clear
+        advance: 20ms
+      - given: { S5_ClearEStop: false }  # nothing pressed
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: false }
+      - given: { S1_ControlOn: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+
+  - name: cross transport stops at five pieces and restarts when one leaves
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S1_ControlOn: true, S2_ControlOff: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - advance: 20ms  # nothing pressed
+        expect: { cross.Count: 4, M0_TransportCross: true }
+      - given: { B0_New8ft: true }  # fifth piece
+        advance: 20ms
+        expect: { cross.Count: 5, M0_TransportCross: false }
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 60ms
+        expect: { M0_TransportCross: false }
+      - given: { B4_ItemOnEntry8ft: true }  # piece reaches the entry
+        advance: 20ms
+        expect: { cross.Count: 4, M0_TransportCross: true }
+
+  - name: an 8 ft piece goes straight to the 8 ft lane
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S1_ControlOn: true, S2_ControlOff: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B1_New10ft: true }  # new10
+        advance: 20ms
+      - given: { B1_New10ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B2_New12ft: true }  # new12
+        advance: 20ms
+      - given: { B2_New12ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B3_New16ft: true }  # new16
+        advance: 20ms
+      - given: { B3_New16ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - advance: 20ms  # nothing pressed
+        expect: { queue.Lengths: [8, 16, 12, 10, 8] }
+      - given: { B4_ItemOnEntry8ft: true }  # piece at entry
+        advance: 20ms
+        expect: { M2_TR_8ft: true, M1_MainTR: false }
+      - given: { B4_ItemOnEntry8ft: false }  # nothing pressed
+        advance: 200ms
+        expect: { M2_TR_8ft: true }
+      - given: { B8_ItemInStorage8ft: true }  # in storage
+        advance: 20ms
+        expect: { M2_TR_8ft: false }
+      - given: { B8_ItemInStorage8ft: false }  # nothing pressed
+        advance: 60ms
+        expect: { M2_TR_8ft: false, M1_MainTR: false }
+
+  - name: a 10 ft piece rides the main transport to the 10 ft lane
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S1_ControlOn: true, S2_ControlOff: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+      - given: { B1_New10ft: true }  # new10
+        advance: 20ms
+      - given: { B1_New10ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B4_ItemOnEntry8ft: true }  # piece at entry
+        advance: 20ms
+        expect: { M1_MainTR: true, M3_TR_10ft: false, M2_TR_8ft: false }
+      - given: { B4_ItemOnEntry8ft: false }  # nothing pressed
+        advance: 200ms
+        expect: { M1_MainTR: true, M3_TR_10ft: false }
+      - given: { B9_ItemInStorage10ft: true }  # wrong storage sensor is ignored
+        advance: 20ms
+        expect: { M1_MainTR: true, M3_TR_10ft: false }
+      - given: { B9_ItemInStorage10ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B5_ItemOnEntry10ft: true }  # at the lane entry
+        advance: 20ms
+        expect: { M1_MainTR: true, M3_TR_10ft: true }
+      - given: { B5_ItemOnEntry10ft: false }  # nothing pressed
+        advance: 200ms
+        expect: { M1_MainTR: true, M3_TR_10ft: true, cross.Count: 4 }
+      - given: { B9_ItemInStorage10ft: true }  # in storage
+        advance: 20ms
+        expect: { M1_MainTR: false, M3_TR_10ft: false }
+      - given: { B9_ItemInStorage10ft: false }  # nothing pressed
+        advance: 60ms
+        expect: { M1_MainTR: false, M3_TR_10ft: false }
+
+  - name: a 12 ft piece rides the main transport to the 12 ft lane
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S1_ControlOn: true, S2_ControlOff: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+      - given: { B2_New12ft: true }  # new12
+        advance: 20ms
+      - given: { B2_New12ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B4_ItemOnEntry8ft: true }  # piece at entry
+        advance: 20ms
+        expect: { M1_MainTR: true, M4_TR_12ft: false, M2_TR_8ft: false }
+      - given: { B4_ItemOnEntry8ft: false }  # nothing pressed
+        advance: 200ms
+        expect: { M1_MainTR: true, M4_TR_12ft: false }
+      - given: { B10_ItemInStorage12ft: true }  # wrong storage sensor is ignored
+        advance: 20ms
+        expect: { M1_MainTR: true, M4_TR_12ft: false }
+      - given: { B10_ItemInStorage12ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B6_ItemOnEntry12ft: true }  # at the lane entry
+        advance: 20ms
+        expect: { M1_MainTR: true, M4_TR_12ft: true }
+      - given: { B6_ItemOnEntry12ft: false }  # nothing pressed
+        advance: 200ms
+        expect: { M1_MainTR: true, M4_TR_12ft: true, cross.Count: 4 }
+      - given: { B10_ItemInStorage12ft: true }  # in storage
+        advance: 20ms
+        expect: { M1_MainTR: false, M4_TR_12ft: false }
+      - given: { B10_ItemInStorage12ft: false }  # nothing pressed
+        advance: 60ms
+        expect: { M1_MainTR: false, M4_TR_12ft: false }
+
+  - name: a 16 ft piece rides the main transport to the 16 ft lane
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S1_ControlOn: true, S2_ControlOff: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+      - given: { B3_New16ft: true }  # new16
+        advance: 20ms
+      - given: { B3_New16ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B4_ItemOnEntry8ft: true }  # piece at entry
+        advance: 20ms
+        expect: { M1_MainTR: true, M5_TR_16ft: false, M2_TR_8ft: false }
+      - given: { B4_ItemOnEntry8ft: false }  # nothing pressed
+        advance: 200ms
+        expect: { M1_MainTR: true, M5_TR_16ft: false }
+      - given: { B11_ItemInStorage16ft: true }  # wrong storage sensor is ignored
+        advance: 20ms
+        expect: { M1_MainTR: true, M5_TR_16ft: false }
+      - given: { B11_ItemInStorage16ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B7_ItemOnEntry16ft: true }  # at the lane entry
+        advance: 20ms
+        expect: { M1_MainTR: true, M5_TR_16ft: true }
+      - given: { B7_ItemOnEntry16ft: false }  # nothing pressed
+        advance: 200ms
+        expect: { M1_MainTR: true, M5_TR_16ft: true, cross.Count: 4 }
+      - given: { B11_ItemInStorage16ft: true }  # in storage
+        advance: 20ms
+        expect: { M1_MainTR: false, M5_TR_16ft: false }
+      - given: { B11_ItemInStorage16ft: false }  # nothing pressed
+        advance: 60ms
+        expect: { M1_MainTR: false, M5_TR_16ft: false }
+
+  - name: a piece arriving behind one on the main transport is not counted out
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S1_ControlOn: true, S2_ControlOff: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+      - given: { B1_New10ft: true }  # new10
+        advance: 20ms
+      - given: { B1_New10ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B4_ItemOnEntry8ft: true }  # piece at entry
+        advance: 40ms
+        expect: { cross.Count: 4 }
+      - given: { B4_ItemOnEntry8ft: false }  # nothing pressed
+        advance: 20ms
+        expect: { M1_MainTR: true }
+      - given: { B4_ItemOnEntry8ft: true }  # next piece at entry while the main transport runs
+        advance: 40ms
+        expect: { cross.Count: 4, M1_MainTR: true }
+
+  - name: a piece at the entry before its length reaches the queue head waits
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S1_ControlOn: true, S2_ControlOff: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B4_ItemOnEntry8ft: true }  # piece at entry
+        advance: 100ms
+        expect: { M2_TR_8ft: false, M1_MainTR: false }
+      - given: { B4_ItemOnEntry8ft: false }  # nothing pressed
+        advance: 20ms
+        expect: { M2_TR_8ft: false, cross.Count: 1 }
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - advance: 20ms  # nothing pressed
+        expect: { M2_TR_8ft: false }
+      - given: { B0_New8ft: true }  # fifth piece puts an 8 at the head
+        advance: 20ms
+        expect: { M2_TR_8ft: true }
+
+  - name: the queue only shifts while control is on, but pieces are always counted
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S2_ControlOff: true }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+        expect: { cross.Count: 1, queue.Lengths: [0, 0, 0, 0, 0] }
+      - given: { S1_ControlOn: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { B2_New12ft: true }  # new12
+        advance: 20ms
+      - given: { B2_New12ft: false }  # nothing pressed
+        advance: 20ms
+        expect: { cross.Count: 2, queue.Lengths: [12, 0, 0, 0, 0] }
+      - given: { B3_New16ft: true }  # new16
+        advance: 20ms
+      - given: { B3_New16ft: false }  # nothing pressed
+        advance: 20ms
+        expect: { cross.Count: 3, queue.Lengths: [16, 12, 0, 0, 0] }
+
+  - name: e-stop during a sort stops the lanes and clears the count and queue
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S1_ControlOn: true, S2_ControlOff: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+      - given: { B1_New10ft: true }  # new10
+        advance: 20ms
+      - given: { B1_New10ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B4_ItemOnEntry8ft: true }  # piece at entry
+        advance: 40ms
+      - given: { B4_ItemOnEntry8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B5_ItemOnEntry10ft: true }  # entry10
+        advance: 20ms
+      - given: { B5_ItemOnEntry10ft: false }  # nothing pressed
+        advance: 20ms
+        expect: { M1_MainTR: true, M3_TR_10ft: true }
+      - given: { S0_EStop: false }  # e-stop
+        advance: 20ms
+        expect: { M1_MainTR: false, M3_TR_10ft: false, cross.Count: 0, queue.Lengths: [0, 0, 0, 0, 0] }
+      - given: { S0_EStop: true }  # nothing pressed
+        advance: 20ms
+      - given: { S5_ClearEStop: true }  # clear
+        advance: 20ms
+      - given: { S5_ClearEStop: false }  # nothing pressed
+        advance: 20ms
+        expect: { P2_EStopPL: false, M1_MainTR: false, M3_TR_10ft: false }
+      - given: { B9_ItemInStorage10ft: true }  # old storage sensor after the reset
+        advance: 20ms
+        expect: { M1_MainTR: false, M3_TR_10ft: false }
+
+  - name: pieces keep sorting while paused
+    steps:
+      - given: { S0_EStop: true, S2_ControlOff: true, S5_ClearEStop: true }  # latched since the start
+        advance: 20ms
+        expect: { P2_EStopPL: false }
+      - given: { S5_ClearEStop: false }
+        advance: 20ms
+      - given: { S0_EStop: true, S1_ControlOn: true, S2_ControlOff: true }  # on
+        advance: 20ms
+      - given: { S1_ControlOn: false }  # nothing pressed
+        advance: 20ms
+      - given: { S3_Start: true }  # start
+        advance: 20ms
+      - given: { S3_Start: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: true }
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { B0_New8ft: true }  # new8
+        advance: 20ms
+      - given: { B0_New8ft: false }  # nothing pressed
+        advance: 20ms
+      - given: { S4_Pause: true }  # pause
+        advance: 20ms
+      - given: { S4_Pause: false }  # nothing pressed
+        advance: 20ms
+        expect: { run.Running: false, M0_TransportCross: false }
+      - given: { B4_ItemOnEntry8ft: true }  # piece at entry
+        advance: 40ms
+      - given: { B4_ItemOnEntry8ft: false }  # nothing pressed
+        advance: 20ms
+        expect: { M2_TR_8ft: true, M0_TransportCross: false }

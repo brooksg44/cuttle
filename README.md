@@ -238,10 +238,11 @@ lsp/ language server   editors/vscode/ extension
 
 ## Migrated projects
 
-[Projects](Projects) holds two complete nautilus projects moved to IEC 61499: a
-two-unit gas [compressor station](Projects/Compressor-Station) and a
-[paper machine](Projects/PaperMachine). Each README has a map from the old
-programs to the new blocks.
+[Projects](Projects) holds three complete nautilus projects moved to IEC 61499: a
+two-unit gas [compressor station](Projects/Compressor-Station), a
+[paper machine](Projects/PaperMachine) and a [sawmill lumber
+sorter](Projects/Sawmill). Each README has a map from the old programs to the
+new blocks.
 
 ## Not here yet
 

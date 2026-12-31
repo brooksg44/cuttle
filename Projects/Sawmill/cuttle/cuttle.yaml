@@ -1,0 +1,21 @@
+# Sawmill lumber sorter: boards are measured, queued and sent to the rack for their length. The line is simulated in Open
+# Industry Project (../oip) and controlled over Modbus TCP.
+#
+#   cuttle check .   compile and cross-check everything
+#   cuttle test .    the acceptance tests, in virtual time
+#   cuttle run .     control the line in OIP, or tools/oip_server.js; blocks live on http://127.0.0.1:8083
+#
+#   app.fb        the application: what is connected to what
+#   panel.fb      buttons, control on/off with the e-stop latch, start and pause
+#   sorter.fb     sensors, the queue of measured lengths, the sorting chart, the cross transport
+#   types.st      the structures that travel between them
+name: sawmill
+server:
+  addr: "127.0.0.1:8083"
+devices:
+  - name: PLC
+    point-files: [tags/io.yaml, tags/setpoints.yaml]
+    driver:
+      type: modbus
+      manifest: modbus_manifest.yaml
+      scan-rate: 20ms

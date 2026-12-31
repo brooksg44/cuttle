@@ -1,0 +1,106 @@
+(* Turns the panel's contacts into events, one per press. Several at once go out in this order, so that a STOP kind
+   of button wins over its START. *)
+FUNCTION_BLOCK Buttons
+EVENT_INPUT IND WITH Panel; END_EVENT
+EVENT_OUTPUT ESTOP; TURN_ON; TURN_OFF; CLEAR WITH ChainOK; START; PAUSE; END_EVENT
+VAR_INPUT Panel : Switches; END_VAR
+VAR_OUTPUT ChainOK : BOOL; END_VAR   // S0 is released
+VAR
+  eOn, eOff, eClear, eStart, ePause : R_TRIG;
+  isOpen, isOn, isOff, isClear, isStart, isPause : BOOL;
+END_VAR
+EC_STATES
+  IDLE;
+  EDGES : Edges;
+  NEXT;                                // sends what is left, one event at a time
+  DO_ESTOP : TookEStop -> ESTOP;
+  DO_ON : TookOn -> TURN_ON;
+  DO_OFF : TookOff -> TURN_OFF;
+  DO_CLEAR : TookClear -> CLEAR;
+  DO_START : TookStart -> START;
+  DO_PAUSE : TookPause -> PAUSE;
+END_STATES
+EC_TRANSITIONS
+  IDLE TO EDGES := IND;
+  EDGES TO NEXT := 1;
+  NEXT TO DO_ESTOP := [isOpen];
+  NEXT TO DO_ON := [isOn];
+  NEXT TO DO_OFF := [isOff];
+  NEXT TO DO_CLEAR := [isClear];
+  NEXT TO DO_START := [isStart];
+  NEXT TO DO_PAUSE := [isPause];
+  NEXT TO IDLE := 1;
+  DO_ESTOP TO NEXT := 1;
+  DO_ON TO NEXT := 1;
+  DO_OFF TO NEXT := 1;
+  DO_CLEAR TO NEXT := 1;
+  DO_START TO NEXT := 1;
+  DO_PAUSE TO NEXT := 1;
+END_TRANSITIONS
+ALGORITHM Edges IN ST:
+  ChainOK := Panel.S0_EStop;
+  isOpen := NOT Panel.S0_EStop;                          // a level, not an edge: normally closed
+  eOn(CLK := Panel.S1_ControlOn);          isOn := eOn.Q;
+  eOff(CLK := NOT Panel.S2_ControlOff);    isOff := eOff.Q;     // normally closed
+  eClear(CLK := Panel.S5_ClearEStop);      isClear := eClear.Q;
+  eStart(CLK := Panel.S3_Start);           isStart := eStart.Q;
+  ePause(CLK := Panel.S4_Pause);           isPause := ePause.Q;
+END_ALGORITHM
+ALGORITHM TookEStop IN ST: isOpen := FALSE; END_ALGORITHM
+ALGORITHM TookOn IN ST: isOn := FALSE; END_ALGORITHM
+ALGORITHM TookOff IN ST: isOff := FALSE; END_ALGORITHM
+ALGORITHM TookClear IN ST: isClear := FALSE; END_ALGORITHM
+ALGORITHM TookStart IN ST: isStart := FALSE; END_ALGORITHM
+ALGORITHM TookPause IN ST: isPause := FALSE; END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* Control on and off, and the e-stop latch: once struck, S0 must be released and then CLEAR pressed. *)
+FUNCTION_BLOCK ControlPower
+EVENT_INPUT ESTOP; TURN_ON; TURN_OFF; CLEAR WITH ChainOK; END_EVENT
+EVENT_OUTPUT CHG WITH ControlOn, EStopped, Lamps; END_EVENT
+VAR_INPUT ChainOK : BOOL; END_VAR
+VAR_OUTPUT ControlOn, EStopped : BOOL; Lamps : ControlLamps; END_VAR
+EC_STATES
+  STANDBY : Standby -> CHG;
+  POWERED : Energize -> CHG;
+  ESTOPPED : Trip -> CHG;
+END_STATES
+EC_TRANSITIONS
+  STANDBY TO ESTOPPED := ESTOP;
+  STANDBY TO POWERED := TURN_ON;
+  POWERED TO ESTOPPED := ESTOP;
+  POWERED TO STANDBY := TURN_OFF;
+  ESTOPPED TO STANDBY := CLEAR [ChainOK];
+END_TRANSITIONS
+ALGORITHM Standby IN ST:
+  ControlOn := FALSE; EStopped := FALSE;
+  Lamps.P0_ControlPL := FALSE; Lamps.P2_EStopPL := FALSE;
+END_ALGORITHM
+ALGORITHM Energize IN ST:
+  ControlOn := TRUE;
+  Lamps.P0_ControlPL := TRUE;
+END_ALGORITHM
+ALGORITHM Trip IN ST:
+  ControlOn := FALSE; EStopped := TRUE;
+  Lamps.P0_ControlPL := FALSE; Lamps.P2_EStopPL := TRUE;
+END_ALGORITHM
+END_FUNCTION_BLOCK
+
+(* START and PAUSE. Losing control, by CONTROL OFF or an e-stop, stops too, and then START must be pressed again. *)
+FUNCTION_BLOCK RunControl
+EVENT_INPUT START; PAUSE; CONTROL WITH ControlOn; END_EVENT
+EVENT_OUTPUT CHG WITH Running; END_EVENT
+VAR_INPUT ControlOn : BOOL; END_VAR
+VAR_OUTPUT Running : BOOL; END_VAR
+EC_STATES
+  STOPPED : Halt -> CHG;
+  RUNNING : Go -> CHG;
+END_STATES
+EC_TRANSITIONS
+  STOPPED TO RUNNING := START [ControlOn];
+  RUNNING TO STOPPED := PAUSE;
+  RUNNING TO STOPPED := CONTROL [NOT ControlOn];
+END_TRANSITIONS
+ALGORITHM Halt IN ST: Running := FALSE; END_ALGORITHM
+ALGORITHM Go IN ST: Running := TRUE; END_ALGORITHM
+END_FUNCTION_BLOCK

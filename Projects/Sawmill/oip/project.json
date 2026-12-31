@@ -1,0 +1,11 @@
+{
+  "version": 7,
+  "name": "Sawmill Lumber Sorter (cuttle)",
+  "packages": [
+    "parts/oip.push-button",
+    "parts/oip.shape",
+    "parts/user.lumber-sorter",
+    "parts/user.pilot-light"
+  ],
+  "scene": "scene.json"
+}

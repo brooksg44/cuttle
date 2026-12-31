@@ -1,0 +1,32 @@
+# Tags bound to the OIP scene over Modbus (modbus_manifest.yaml, ../oip/oip_io_map.csv).
+# The PLC-Lab addresses are kept: I0.n = %IX0.n, Q0.n = %QX0.n.
+  # control panel (oip.push-button)
+  - { name: S0_EStop, role: input, type: BOOL, init: false, desc: "E-stop S0, %IX0.0 (NC: true = healthy)" }
+  - { name: S1_ControlOn, role: input, type: BOOL, init: false, desc: "Control on button S1, %IX0.1" }
+  - { name: S2_ControlOff, role: input, type: BOOL, init: false, desc: "Control off button S2, %IX0.2 (NC: false = pressed)" }
+  - { name: S3_Start, role: input, type: BOOL, init: false, desc: "Start button S3, %IX0.3" }
+  - { name: S4_Pause, role: input, type: BOOL, init: false, desc: "Pause button S4, %IX0.4 (the chart pauses on its rising edge)" }
+  - { name: S5_ClearEStop, role: input, type: BOOL, init: false, desc: "Clear e-stop button S5, %IX0.5" }
+  # sorter sensors (user.lumber-sorter)
+  - { name: B4_ItemOnEntry8ft, role: input, type: BOOL, init: false, desc: "Piece at the sorter entry / 8 ft lane (B4), %IX1.0" }
+  - { name: B5_ItemOnEntry10ft, role: input, type: BOOL, init: false, desc: "Piece at the 10 ft lane entry (B5), %IX1.1" }
+  - { name: B6_ItemOnEntry12ft, role: input, type: BOOL, init: false, desc: "Piece at the 12 ft lane entry (B6), %IX1.2" }
+  - { name: B7_ItemOnEntry16ft, role: input, type: BOOL, init: false, desc: "Piece at the 16 ft lane entry (B7), %IX1.3" }
+  - { name: B8_ItemInStorage8ft, role: input, type: BOOL, init: false, desc: "Piece arrived in the 8 ft storage (B8), %IX1.4" }
+  - { name: B9_ItemInStorage10ft, role: input, type: BOOL, init: false, desc: "Piece arrived in the 10 ft storage (B9), %IX1.5" }
+  - { name: B10_ItemInStorage12ft, role: input, type: BOOL, init: false, desc: "Piece arrived in the 12 ft storage (B10), %IX1.6" }
+  - { name: B11_ItemInStorage16ft, role: input, type: BOOL, init: false, desc: "Piece arrived in the 16 ft storage (B11), %IX1.7" }
+  - { name: B0_New8ft, role: input, type: BOOL, init: false, desc: "Length scanner: new 8 ft piece (B0), %IX3.0" }
+  - { name: B1_New10ft, role: input, type: BOOL, init: false, desc: "Length scanner: new 10 ft piece (B1), %IX3.1" }
+  - { name: B2_New12ft, role: input, type: BOOL, init: false, desc: "Length scanner: new 12 ft piece (B2), %IX3.2" }
+  - { name: B3_New16ft, role: input, type: BOOL, init: false, desc: "Length scanner: new 16 ft piece (B3), %IX3.3" }
+  # lamps (user.pilot-light) and motors (user.lumber-sorter)
+  - { name: P0_ControlPL, role: output, type: BOOL, init: false, desc: "Control on lamp P0, %QX0.0" }
+  - { name: P1_MachineIsRunningPL, role: output, type: BOOL, init: false, desc: "Machine running lamp P1, %QX0.1" }
+  - { name: P2_EStopPL, role: output, type: BOOL, init: false, desc: "E-stop lamp P2, %QX0.2; also the e-stop latch" }
+  - { name: M0_TransportCross, role: output, type: BOOL, init: false, desc: "Cross transport motor M0, %QX0.3" }
+  - { name: M1_MainTR, role: output, type: BOOL, init: false, desc: "Main transport motor M1, %QX0.4" }
+  - { name: M2_TR_8ft, role: output, type: BOOL, init: false, desc: "8 ft lane motor M2, %QX0.5" }
+  - { name: M3_TR_10ft, role: output, type: BOOL, init: false, desc: "10 ft lane motor M3, %QX0.6" }
+  - { name: M4_TR_12ft, role: output, type: BOOL, init: false, desc: "12 ft lane motor M4, %QX0.7" }
+  - { name: M5_TR_16ft, role: output, type: BOOL, init: false, desc: "16 ft lane motor M5, %QX1.0" }
